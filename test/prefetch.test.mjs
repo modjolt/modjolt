@@ -229,6 +229,8 @@ test('flow: ModJolt fetches a pinned artifact for a package, whose install scrip
       fs.writeFileSync(path.join(d, 'install.js'), script);
     }
     fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'app', version: '1.0.0', dependencies: Object.fromEntries(Object.keys(deps).map((n) => [n, '1.2.3'])) }));
+    // someone else's code is installed only from a lock file
+    fs.writeFileSync(path.join(root, 'package-lock.json'), JSON.stringify({ name: 'app', version: '1.0.0', lockfileVersion: 3, packages: {} }));
     fs.writeFileSync(path.join(root, '.gitignore'), 'node_modules/\nresult.txt\n');
     sh(root, `git init -q 2>/dev/null; git add -A && ${G} commit -qm app`);
   };
