@@ -598,6 +598,12 @@ export function splitInstall(root, cmd, opts = {}) {
   const none = pkg && !['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies'].some((k) => pkg[k] && Object.keys(pkg[k]).length);
   const locked = ['package-lock.json', 'npm-shrinkwrap.json'].some((f) => fs.existsSync(path.join(root, f)));
   if (/^npm (ci|install)\b/.test(c) && none && !locked) return { fetch: 'npm install --ignore-scripts --no-package-lock', scripts: 'npm rebuild', pm: 'npm' };
+  if (pkg && !none && !locked && (/^npm install\b/.test(c) || /^npm ci( --[\w-]+)*$/.test(c))) {
+    return {
+      refused: 'this app has no package-lock.json, so the exact versions to download are not pinned. If the app runs without its dependencies: modjolt config install "" then: modjolt continue',
+      next: 'add a package-lock.json (then: modjolt install), or if the app runs without its dependencies: modjolt config install ""   then: modjolt continue   (or remove the mod)',
+    };
+  }
   if (/^npm install\b/.test(c)) return { fetch: 'npm ci --ignore-scripts', scripts: 'npm rebuild', pm: 'npm' };
   if (/^npm ci( --[\w-]+)*$/.test(c)) return { fetch: `${c} --ignore-scripts`, scripts: 'npm rebuild', pm: 'npm' };
   if (/^(corepack )?pnpm install( --[\w-]+)*$/.test(c)) return { fetch: `${c} --ignore-scripts`, scripts: `${c.startsWith('corepack') ? 'corepack ' : ''}pnpm rebuild`, pm: 'pnpm' };
@@ -850,7 +856,7 @@ export function installRun(project, where, cfg, cmd, opts = {}) {
     let splits = parts.map((p) => splitInstall(app, p, { ...opts, stage }));
     if (parts.length > 1 && splits.some((s) => !s || (!s.refused && !NPM_LIKE.includes(s.pm)))) splits = [null];
     const refused = splits.find((s) => s?.refused);
-    if (refused) throw new ApexError(`Dependencies were not installed: with someone else's code in this app now or before, ModJolt installs only in its two isolated steps, and ${refused.refused}. Nothing ran.`, 'fix that (or remove the mod), then: modjolt install', 2);
+    if (refused) throw new ApexError(`Dependencies were not installed: with someone else's code in this app now or before, ModJolt installs only in its two isolated steps, and ${refused.refused}. Nothing ran.`, refused.next || 'fix that (or remove the mod), then: modjolt install', 2);
     // a Python app installed by pip or uv directly: nothing pins and hashes what they would fetch, and
     // building a source package or running setup.py runs its code while it downloads
     if (splits.includes(null) && /(^|\s|&&\s*)(uv (sync|pip|venv)|\S*pip3? install|python3? -m (venv|pip)|poetry install|pdm (install|sync))\b/.test(cmd)) throw new ApexError(`Dependencies were not installed: with someone else's code in this app now or before, a Python app is installed only from a lock that pins and hashes every package (uv.lock, poetry.lock, pdm.lock, pylock.toml or requirements with --hash; wheels downloaded without running anything, the rest built without network), never by pip, Poetry or PDM themselves: ${cmd}. Nothing ran.`, 'an app with a uv.lock: modjolt config install "UV_PROJECT_ENVIRONMENT=.apex/venv uv sync --frozen"; with poetry.lock, pdm.lock, pylock.toml or hashed requirements: modjolt config install "python-lock <file>"   then: modjolt install   (or remove the mod)', 2);

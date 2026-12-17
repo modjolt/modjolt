@@ -392,3 +392,29 @@ test('F-E002: a lock file in a subfolder: `npm ci --prefix <dir>` runs the same 
   assert.equal(r.code, 0, fs.readFileSync(log, 'utf8'));
   assert.equal(fs.readFileSync(path.join(root, 'client', 'built.txt'), 'utf8'), 'ok');
 });
+
+test('npm install and npm ci are refused before running npm when an app has dependencies and no lock file', () => {
+  // 1. Dependencies in package.json, no lock file -> refused with guidance
+  const unlocked = fs.mkdtempSync(path.join(TMP, 'no-lock-'));
+  fs.writeFileSync(path.join(unlocked, 'package.json'), JSON.stringify({ name: 'nvm-like', devDependencies: { eslint: '^9.0.0' } }));
+  for (const cmd of ['npm install', 'npm ci', 'npm ci --no-audit']) {
+    const s = project.splitInstall(unlocked, cmd);
+    assert.ok(s && s.refused, `${cmd} should be refused without a lock file`);
+    assert.match(s.refused, /no package-lock\.json/);
+    assert.match(s.refused, /modjolt config install ""/);
+    assert.match(s.refused, /modjolt continue/);
+    assert.equal(s.fetch, undefined);
+  }
+  // 2. Dependencies in package.json WITH package-lock.json (or npm-shrinkwrap.json) -> allowed as before
+  const locked = fs.mkdtempSync(path.join(TMP, 'with-lock-'));
+  fs.writeFileSync(path.join(locked, 'package.json'), JSON.stringify({ name: 'locked', dependencies: { x: '^1.0.0' } }));
+  fs.writeFileSync(path.join(locked, 'package-lock.json'), JSON.stringify({ name: 'locked', lockfileVersion: 3, packages: {} }));
+  assert.deepEqual(project.splitInstall(locked, 'npm install'), { fetch: 'npm ci --ignore-scripts', scripts: 'npm rebuild', pm: 'npm' });
+  assert.deepEqual(project.splitInstall(locked, 'npm ci'), { fetch: 'npm ci --ignore-scripts', scripts: 'npm rebuild', pm: 'npm' });
+  assert.deepEqual(project.splitInstall(locked, 'npm ci --no-audit'), { fetch: 'npm ci --no-audit --ignore-scripts', scripts: 'npm rebuild', pm: 'npm' });
+  // 3. No dependencies at all and no lock file -> allowed as before
+  const empty = fs.mkdtempSync(path.join(TMP, 'no-deps-'));
+  fs.writeFileSync(path.join(empty, 'package.json'), JSON.stringify({ name: 'bare', dependencies: {}, devDependencies: {} }));
+  assert.deepEqual(project.splitInstall(empty, 'npm install'), { fetch: 'npm install --ignore-scripts --no-package-lock', scripts: 'npm rebuild', pm: 'npm' });
+  assert.deepEqual(project.splitInstall(empty, 'npm ci'), { fetch: 'npm install --ignore-scripts --no-package-lock', scripts: 'npm rebuild', pm: 'npm' });
+});
