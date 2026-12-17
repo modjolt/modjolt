@@ -339,10 +339,16 @@ test('someone else\'s mod becomes the command in use only with the user\'s own a
     // a real terminal inside an AI agent's session (its environment marker): refused before the question
     const agent = spawnSync('/usr/bin/expect', ['-c', `set timeout 30; spawn node ${BIN} approve double; expect eof`], { cwd: b.root, encoding: 'utf8', env: { ...process.env, MODJOLT_OPERATOR_SIMULATION: '', CLAUDECODE: '1', APEX_HOME: b.home } });
     assert.match(agent.stdout, /AI agent/);
+    assert.match(agent.stdout, /terminal inside an AI agent's app counts as the agent too/i);
+    assert.match(agent.stdout, process.platform === 'darwin' ? /Mac's Terminal app/ : /system's terminal app/);
+    assert.ok(agent.stdout.includes(`cd ${b.root} && modjolt approve double`), agent.stdout);
     assert.doesNotMatch(agent.stdout, /to approve/);
   }
   // no terminal at all: an agent cannot give it
-  assert.match(b.run('approve', 'double').out, /refuses approvals it can tell come from an agent/i);
+  const noTty = b.run('approve', 'double').out;
+  assert.match(noTty, /refuses approvals it can tell come from an agent/i);
+  assert.doesNotMatch(noTty, /terminal inside an AI agent's app/i);
+  assert.match(noTty, process.platform === 'darwin' ? /Mac's Terminal app/ : /system's terminal app/);
   // the person approves exactly this content; then it is added and checked
   const ap = ok(approveAs(b.home, b.root));
   assert.match(ap.out, /approved: double/);

@@ -1363,9 +1363,15 @@ export async function approve(a, out) {
   // a person, at their own terminal; never an agent's confirmation
   const why = process.env[SIMULATION] === '1' ? (!process.stdin.isTTY || !process.stdout.isTTY ? 'it is not running in a terminal' : null) : agentContext();
   if (why) {
+    const cmd = `cd ${root} && ${userCommand()} approve ${ids.join(' ')}`;
+    const where = process.platform === 'darwin'
+      ? "Open the Mac's Terminal app (Command-Space, type Terminal)"
+      : "Open your system's terminal app";
+    const inAgent = why !== 'it is not running in a terminal';
+    const note = inAgent ? " A terminal inside an AI agent's app counts as the agent too." : '';
     throw new ApexError(
-      `Approval has to come from the user at their own keyboard, and ${why}. ModJolt refuses approvals it can tell come from an agent: approve in your own terminal.`,
-      `ask the user to open their own terminal (not the agent's) and run:  cd ${root} && ${userCommand()} approve ${ids.join(' ')}`,
+      `Approval has to come from the user at their own keyboard, and ${why}.${note} ModJolt refuses approvals it can tell come from an agent. ${where}, paste this and press Return: ${cmd}`,
+      `ask the user to ${where[0].toLowerCase()}${where.slice(1)} (not the agent's) and run:  ${cmd}`,
       2,
     );
   }
