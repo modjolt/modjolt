@@ -1167,6 +1167,11 @@ export async function importCmd(a, out) {
         out.lines.push(...(code || '').split('\n').slice(0, 400).map((l) => `    ${l}`));
         if (more.length) out.lines.push(`  (${more.length} more stored version(s) of this code, for other releases of the app; inspected the same way: modjolt show after import)`);
         for (const c of s.v.mod.checks) out.lines.push(`  check ${c.name}: ${c.run}`);
+        out.lines.push(
+          s.v.mod.overlay
+            ? '  To undo: modjolt use --off (reverts what the overlay wrote into your configuration)'
+            : `  To undo: modjolt remove ${s.v.mod.id} (puts the app's code back; data the app has saved stays as it is)`,
+        );
       }
       out.lines.push('Preview only: nothing was added and nothing ran.');
       out.next = `show the user what it touches; if they want it: modjolt import ${src}`;

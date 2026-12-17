@@ -312,6 +312,7 @@ test('someone else\'s mod becomes the command in use only with the user\'s own a
   const b = project('runtime-b');
   // look first: nothing is added and nothing runs
   const pv = ok(importApproved(b.run, b.home, b.root, 'import', path.join(TMP, 'rt-shelf', 'double'), '--preview'));
+  assert.match(pv.out, /To undo: modjolt remove double \(puts the app's code back; data the app has saved stays as it is\)/);
   assert.match(pv.out, /Preview only: nothing was added and nothing ran/);
   assert.doesNotMatch(pv.out, /build folder|built in/, 'a preview builds nothing either');
   assert.match(pv.out, /\+if \[ "\$1" = "--double" \]/, 'the code itself is shown');

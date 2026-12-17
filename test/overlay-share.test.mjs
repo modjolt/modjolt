@@ -176,6 +176,9 @@ test('export and import carry every root, the version command, pattern and pin, 
   const B = who('recipient');
   B.write('.tmux.conf', 'set -g prefix C-a\n');
   ok(B.mj(null, ['get', UP, '--ref', 'v1.0']));
+  const pvImp = ok(B.mj('tools', ['import', EXP, '--preview'])).out;
+  assert.match(pvImp, /To undo: modjolt use --off/);
+  assert.match(pvImp, /Preview only: nothing was added and nothing ran/);
   const imp = B.mj('tools', ['import', EXP]);
   assert.equal(imp.code, 2, imp.out);
   assert.match(imp.out, /is a config overlay: git\/ → ~\/\.config\/git, tmux\.conf → ~\/\.tmux\.conf, autostart\/ → ~\/\.config\/autostart/);
