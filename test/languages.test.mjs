@@ -37,3 +37,16 @@ test('a suggested install in a new language is not an isolated one: someone else
   const root = app('ruby-foreign', { Gemfile: '' });
   assert.equal(splitInstall(root, guessCommands(root).install), null);
 });
+
+test('Swift: Package.swift builds and tests into .apex/swift; Xcode-only apps are ignored', () => {
+  const pkg = guessCommands(app('swift-pkg', { 'Package.swift': '// swift-tools-version: 5.9\n' }));
+  assert.equal(pkg.install, 'swift package resolve --scratch-path .apex/swift');
+  assert.equal(pkg.build, 'swift build --scratch-path .apex/swift');
+  assert.equal(pkg.test, 'swift test --scratch-path .apex/swift');
+  assert.equal(splitInstall(app('swift-pkg', { 'Package.swift': '// swift-tools-version: 5.9\n' }), pkg.install), null);
+
+  const xcode = guessCommands(app('swift-xcode', { 'App.xcodeproj/project.pbxproj': '' }));
+  assert.equal(xcode.install, undefined);
+  assert.equal(xcode.build, undefined);
+  assert.equal(xcode.test, undefined);
+});

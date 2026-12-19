@@ -30,6 +30,15 @@ export const LANGUAGES = [
       return c;
     },
   },
+  {
+    name: 'Swift',
+    found: (root) => has(root, 'Package.swift'),
+    commands: () => ({
+      install: 'swift package resolve --scratch-path .apex/swift',
+      build: 'swift build --scratch-path .apex/swift',
+      test: 'swift test --scratch-path .apex/swift',
+    }),
+  },
 ];
 
 /** The suggested commands of the first language that matches, or {} when none does. */
