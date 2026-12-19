@@ -186,6 +186,46 @@ test('F-E003 (E64): a Node outside the app\'s engines.node or devEngines.runtime
   fs.rmSync(d, { recursive: true, force: true });
 });
 
+test('nodeAdvice names the version file without blocking an install', (t) => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'mj-version-'));
+  t.after(() => fs.rmSync(d, { recursive: true, force: true }));
+  assert.equal(nodeAdvice(d, '22.1.0'), '');
+  fs.writeFileSync(path.join(d, '.node-version'), 'v18.20.0\r\n');
+  assert.match(nodeAdvice(d, '18.20.1'), /\.node-version.*v18\.20\.0.*18\.20\.1/);
+  assert.equal(nodeAdvice(d, '18.20.0'), '');
+  fs.writeFileSync(path.join(d, '.nvmrc'), ' 18\n');
+  assert.match(nodeAdvice(d, '22.1.0'), /\.nvmrc.*18.*22\.1\.0/);
+  assert.equal(nodeAdvice(d, '18.20.1'), '', '.nvmrc wins over .node-version');
+  assert.equal(nodeMismatch(d, '22.1.0'), '');
+  fs.writeFileSync(path.join(d, '.nvmrc'), 'lts/*\n');
+  assert.equal(nodeAdvice(d, '22.1.0'), '', 'an alias must not trigger advice from the lower-priority file');
+});
+
+test('nodeAdvice skips aliases, ranges and empty version files', (t) => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'mj-version-'));
+  t.after(() => fs.rmSync(d, { recursive: true, force: true }));
+  for (const pin of ['lts/*', 'lts/hydrogen', 'node', '18.x', '>=24', '18\n20', '  \n']) {
+    fs.writeFileSync(path.join(d, '.nvmrc'), pin);
+    assert.equal(nodeAdvice(d, '22.1.0'), '', pin);
+  }
+});
+
+test('nodeAdvice prefers package.json requirements to version files', (t) => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'mj-version-'));
+  t.after(() => fs.rmSync(d, { recursive: true, force: true }));
+  const pkg = (p) => fs.writeFileSync(path.join(d, 'package.json'), JSON.stringify(p));
+  fs.writeFileSync(path.join(d, '.nvmrc'), '18');
+  pkg({ name: 'sample' });
+  assert.match(nodeAdvice(d, '22.1.0'), /\.nvmrc/);
+  pkg({ engines: { node: '>=22' } });
+  assert.equal(nodeAdvice(d, '22.1.0'), '');
+  assert.match(nodeAdvice(d, '18.0.0'), /engines\.node.*>=22/);
+  pkg({ devEngines: { runtime: { name: 'node', version: '22' } } });
+  assert.equal(nodeAdvice(d, '22.1.0'), '');
+  pkg({ devEngines: { runtime: [{ name: 'bun' }, { name: 'node', version: '22' }] } });
+  assert.equal(nodeAdvice(d, '22.1.0'), '');
+});
+
 test('engines.node alone only warns (as npm); with engine-strict it stops the install', () => {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'mj-eng-'));
   fs.writeFileSync(path.join(d, 'package.json'), JSON.stringify({ name: 'x', engines: { node: '>=24.0.0' } }));

@@ -221,12 +221,24 @@ export function nodeMismatch(root, version = process.versions.node) {
   return '';
 }
 
-/** engines.node rules out this Node but nothing enforces it (npm only warns): a sentence to show, else ''. */
+/** Advisory Node requirements never stop the install. */
 export function nodeAdvice(root, version = process.versions.node) {
   const pkg = readJson(path.join(root, 'package.json'), {}) || {};
   const range = pkg.engines?.node;
-  return typeof range === 'string' && nodeSatisfies(range, version) === false && !nodeMismatch(root, version)
-    ? `this app's package.json (engines.node) asks for Node ${range}; this machine runs Node ${version}. Installing anyway, as npm does; if the install or the app fails, use a Node in that range` : '';
+  if (typeof range === 'string') {
+    return nodeSatisfies(range, version) === false && !nodeMismatch(root, version)
+      ? `this app's package.json (engines.node) asks for Node ${range}; this machine runs Node ${version}. Installing anyway, as npm does; if the install or the app fails, use a Node in that range` : '';
+  }
+  const runtime = pkg.devEngines?.runtime;
+  if ((Array.isArray(runtime) ? runtime : [runtime]).some((e) => e?.name === 'node' && typeof e.version === 'string')) return '';
+  for (const file of ['.nvmrc', '.node-version']) {
+    let pin;
+    try { pin = fs.readFileSync(path.join(root, file), 'utf8').trim(); } catch { continue; }
+    // The first file wins, even when it names an alias we cannot resolve.
+    if (!/^v?\d+(?:\.\d+){0,2}$/.test(pin) || nodeSatisfies(pin, version) !== false) return '';
+    return `Installing anyway, although ${file} asks for Node ${pin} and this machine runs Node ${version}.`;
+  }
+  return '';
 }
 
 function onPath(name) {
