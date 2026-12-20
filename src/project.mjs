@@ -5,7 +5,8 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { languageCommands } from './languages.mjs';
+import { DEPENDENCY_FILE, languageCommands } from './languages.mjs';
+export { DEPENDENCY_FILE };
 import { ApexError, execLogged, git, listFiles, readJson, run, secs, sha256, shell, tail, writeJson } from './util.mjs';
 import { markUntrusted, noSandboxWhy, prefetchHome, safeEnv, sandboxKind, sandboxed, taintedProject, zoneEnv } from './sandbox.mjs';
 import { failedDownloader, prefetch } from './prefetch.mjs';
@@ -557,8 +558,6 @@ export const profileFor = (app) => PROFILES.find((p) => fs.existsSync(path.join(
 export const profileEnv = (app) => { const p = profileFor(app); return p ? p.env(app) : {}; };
 /** Every file that steers a package manager, all ecosystems (for the sandbox's write rules). */
 export const PM_CONFIG_ANY = new RegExp(`${PM_CONFIG.source}|${PROFILES.map((p) => p.config.source).join('|')}`);
-/** Files that declare or pin an app's dependencies, all ecosystems. */
-export const DEPENDENCY_FILE = /(^|\/)(package\.json|package-lock\.json|npm-shrinkwrap\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb?|requirements[\w.-]*\.txt|pyproject\.toml|poetry\.lock|pdm\.lock|pylock(\.[\w-]+)?\.toml|uv\.lock|Pipfile(\.lock)?|go\.mod|go\.sum|Cargo\.toml|Cargo\.lock|Gemfile(\.lock)?|composer\.(json|lock))$/;
 const SUPPORTED = 'npm, pnpm or Yarn (package lock), Go (go.sum), Rust (Cargo.lock), Python with uv (uv.lock) or Python from another lock (python-lock: poetry.lock, pdm.lock, pylock.toml or hashed requirements)';
 
 /**
