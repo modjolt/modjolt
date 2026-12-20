@@ -72,34 +72,52 @@ async function resolveTarget(target) {
 
 // stable releases, newest first (for "the version before this one")
 // (compared by number: git's own ordering puts every "v1.x" above "3.x" when a project dropped the "v")
-const stableTag = (t) => /^v?\d+(\.\d+){1,3}$/.test(t) || /^v?[12]\d{3}\.(?:0?[1-9]|1[0-2])\.(?:0?[1-9]|[12]\d|3[01])-[0-9a-f]{7,40}$/.test(t);
+const splitTag = (t) => {
+  const i = t.lastIndexOf('/');
+  return i === -1 ? { prefix: '', ver: t } : { prefix: t.slice(0, i + 1), ver: t.slice(i + 1) };
+};
+const isStableVer = (v) => /^v?\d+(\.\d+){1,3}$/.test(v) || /^v?[12]\d{3}\.(?:0?[1-9]|1[0-2])\.(?:0?[1-9]|[12]\d|3[01])-[0-9a-f]{7,40}$/.test(v);
+const tagPrefix = (ref) => {
+  if (typeof ref !== 'string') return null;
+  const { prefix, ver } = splitTag(ref);
+  return isStableVer(ver) ? prefix : null;
+};
+const samePrefixStable = (prefix) => (t) => {
+  const s = splitTag(t);
+  return s.prefix === prefix && isStableVer(s.ver);
+};
 // Date-based releases compare by date; the commit identifies the build.
-const tagNum = (t) => t.replace(/^v/, '').split('-')[0].split('.').map(Number);
+const tagNum = (t) => splitTag(t).ver.replace(/^v/, '').split('-')[0].split('.').map(Number);
 const newestFirst = (a, b) => { const x = tagNum(a); const y = tagNum(b); for (let i = 0; i < 4; i++) { const d = (y[i] || 0) - (x[i] || 0); if (d) return d; } return 0; };
-export const releases = (root, n = 6) => git(root, ['tag'], { ok: true }).out.split('\n').map((t) => t.trim()).filter(stableTag).sort(newestFirst).slice(0, n);
+export const releases = (root, n = 6, ref = '') => {
+  const prefix = tagPrefix(ref) ?? '';
+  return git(root, ['tag'], { ok: true }).out.split('\n').map((t) => t.trim()).filter(samePrefixStable(prefix)).sort(newestFirst).slice(0, n);
+};
 
 /**
  * A newer stable release of the app, or null: read from the app's public tags (git ls-remote, nothing is
  * downloaded or sent but the request itself), at most once a day per copy. MODJOLT_NO_UPDATE_CHECK=1 turns it off.
  */
 export function newerRelease(root, cfg) {
-  if (process.env.MODJOLT_NO_UPDATE_CHECK === '1' || !stableTag(cfg.base?.ref || '')) return null;
+  if (process.env.MODJOLT_NO_UPDATE_CHECK === '1') return null;
+  const prefix = tagPrefix(cfg.base?.ref || '');
+  if (prefix === null) return null;
   const url = cfg.upstream?.url || '';
   if (!/^https:\/\//.test(url) && process.env.MODJOLT_UPDATE_CHECK_ANY !== '1') return null;
   const file = path.join(adir(root), 'tmp', 'upstream-check.json');
   let seen = readJson(file, null);
-  if (!seen || seen.url !== url || Date.now() - (seen.at || 0) > 24 * 3600 * 1000) {
+  if (!seen || seen.url !== url || seen.prefix !== prefix || Date.now() - (seen.at || 0) > 24 * 3600 * 1000) {
     const r = run('git', ['ls-remote', '--tags', '--refs', url], { timeout: 8000, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } });
     if (r.code !== 0) return null;
-    const latest = r.out.split('\n').map((l) => (l.split('\trefs/tags/')[1] || '').trim()).filter(stableTag).sort(newestFirst)[0] || null;
-    seen = { url, at: Date.now(), latest };
+    const latest = r.out.split('\n').map((l) => (l.split('\trefs/tags/')[1] || '').trim()).filter(samePrefixStable(prefix)).sort(newestFirst)[0] || null;
+    seen = { url, prefix, at: Date.now(), latest };
     try { fs.mkdirSync(path.dirname(file), { recursive: true }); writeJson(file, seen); } catch { /* a read-only copy: no cache */ }
   }
   return seen.latest && newestFirst(seen.latest, cfg.base.ref) < 0 ? seen.latest : null;
 }
 
-function latestRelease(root, remote) {
-  const tag = releases(root, 1)[0];
+function latestRelease(root, remote, ref = '') {
+  const tag = releases(root, 1, ref)[0];
   if (tag) return { ref: tag, sha: git(root, ['rev-list', '-n1', tag]).out.trim() };
   return defaultBranch(root, remote);
 }
@@ -168,7 +186,7 @@ export async function get(a, out) {
   const notes = lastNotes;
   if (forRef) { fs.mkdirSync(path.dirname(FOR_FILE(dir)), { recursive: true }); fs.writeFileSync(FOR_FILE(dir), `${forRef}\n`); }
   out.lines.push(`✓ ${t.app} is ready at ${dir}   (version ${base.ref}, ${secs(Date.now() - t0)})`);
-  { const rs = releases(dir); if (rs.length > 1) out.lines.push(`  releases, newest first: ${rs.join(', ')}   (another one: modjolt update <version>, before the first mod)`); }
+  { const rs = releases(dir, 6, base.ref); if (rs.length > 1) out.lines.push(`  releases, newest first: ${rs.join(', ')}   (another one: modjolt update <version>, before the first mod)`); }
   if (t.about) out.lines.push(`  found by name: ${t.app}  ${t.about}. If the user meant another app: delete that folder and run modjolt get <owner/repo>.`);
   out.lines.push(`  ModJolt keeps its records in .apex/ and added agent instructions (${notes.length ? notes.join(', ') : 'none needed'}) where the app had none; none of that is part of the app.`);
   describeCommands(cfg, out);
@@ -799,7 +817,7 @@ export async function status(a, out) {
   if (newer) out.lines.push(`  ★ a new release is out: ${newer} (this copy is on ${cfg.base.ref}). modjolt update moves to it and carries every mod, checks re-run.`);
   if (a.remote) {
     git(root, ['fetch', '-q', '--tags', cfg.upstream.remote], { ok: true });
-    const latest = latestRelease(root, cfg.upstream.remote);
+    const latest = latestRelease(root, cfg.upstream.remote, cfg.base?.ref);
     out.lines.push(latest.sha === cfg.base.sha ? '  up to date with upstream' : `  upstream has ${latest.ref}: modjolt update`);
   }
   if (!cfg.order.length) out.lines.push('  no mods yet');
