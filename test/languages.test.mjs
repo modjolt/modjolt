@@ -73,3 +73,16 @@ test('a plain Dart package that only mentions flutter_test stays on dart', () =>
   }));
   assert.equal(pkg.test, 'dart test');
 });
+
+
+test('PHP: composer.json gives composer install with a local cache, and the test the app declares', () => {
+  const script = guessCommands(app('php-script', { 'composer.json': '{"scripts":{"test":"phpunit"}}' }));
+  assert.equal(script.install, 'COMPOSER_CACHE_DIR=.apex/composer-cache composer install');
+  assert.equal(script.test, 'composer test');
+  const array = guessCommands(app('php-array', { 'composer.json': '{"scripts":{"test":["@phpcs","phpunit"]}}' }));
+  assert.equal(array.test, 'composer test', 'a test script array is also a declared test');
+  const phpunit = guessCommands(app('php-phpunit', { 'composer.json': '{}', 'phpunit.xml.dist': '' }));
+  assert.equal(phpunit.test, 'vendor/bin/phpunit');
+  const plain = guessCommands(app('php-plain', { 'composer.json': '{}' }));
+  assert.equal(plain.test, undefined, 'no tests found: nothing is suggested');
+});

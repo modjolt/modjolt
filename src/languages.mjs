@@ -54,6 +54,19 @@ export const LANGUAGES = [
     }),
   },
   {
+    name: 'PHP',
+    found: (root) => has(root, 'composer.json'),
+    commands: (root) => {
+      const c = { install: 'COMPOSER_CACHE_DIR=.apex/composer-cache composer install' };
+      let pkg = {};
+      try { pkg = JSON.parse(read(root, 'composer.json')); } catch { /* broken json: keep only install */ }
+      if (pkg.scripts && pkg.scripts.test !== undefined) c.test = 'composer test';
+      else if (has(root, 'phpunit.xml') || has(root, 'phpunit.xml.dist')) c.test = 'vendor/bin/phpunit';
+      return c;
+    },
+  },
+
+  {
     name: 'Dart',
     found: (root) => has(root, 'pubspec.yaml'),
     commands: (root) => {
