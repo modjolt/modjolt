@@ -13,6 +13,20 @@ const has = (root, f) => fs.existsSync(path.join(root, f));
 const read = (root, f) => { try { return fs.readFileSync(path.join(root, f), 'utf8'); } catch { return ''; } };
 
 /**
+ * 'flutter' when pubspec.yaml lists flutter under dependencies, 'dart' otherwise (a plain package).
+ * Indented lines belong to the section opened by the last top-level key; comments and blanks are skipped.
+ */
+const pubspecTool = (root) => {
+  let inDependencies = false;
+  for (const line of read(root, 'pubspec.yaml').split('\n')) {
+    if (!line.trim() || line.trimStart().startsWith('#')) continue;
+    if (/^\S/.test(line)) inDependencies = /^dependencies:\s*$/.test(line.trim());
+    else if (inDependencies && /^\s+flutter\s*:/.test(line)) return 'flutter';
+  }
+  return 'dart';
+};
+
+/**
  * name      what a person calls it
  * found     is the app written in it? Look for its manifest at the top of the app.
  * commands  { install, build, test, run, hints }: only what is certain. Leave out what you would have to guess.
@@ -38,6 +52,15 @@ export const LANGUAGES = [
       build: 'swift build --scratch-path .apex/swift',
       test: 'swift test --scratch-path .apex/swift',
     }),
+  },
+  {
+    name: 'Dart',
+    found: (root) => has(root, 'pubspec.yaml'),
+    commands: (root) => {
+      // PUB_CACHE keeps the downloaded packages in .apex, like the other languages' package folders.
+      const tool = pubspecTool(root);
+      return { install: `PUB_CACHE=.apex/pub-cache ${tool} pub get`, test: `${tool} test` };
+    },
   },
 ];
 
