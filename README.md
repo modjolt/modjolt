@@ -51,7 +51,7 @@ The files that open in your browser work offline (the Playground gets its icons 
 
 **Want to help?** [Pick what suits you](CONTRIBUTING.md): a [good first issue](https://github.com/modjolt/modjolt/labels/good%20first%20issue), [Windows support](https://github.com/modjolt/modjolt/issues/18), [a new language](https://github.com/modjolt/modjolt/labels/new-language), [a translation](https://github.com/modjolt/modjolt/issues/24), [Omarchy](https://github.com/modjolt/modjolt/labels/omarchy), or a [task without code](https://github.com/modjolt/modjolt/labels/no-code). You can also build a [wanted mod](https://github.com/modjolt/modjolt/labels/community-mod) in your own repository, and the catalog links to it.
 
-**Contributors:** [@segfaulrr](https://github.com/segfaulrr) ([#8](https://github.com/modjolt/modjolt/pull/8), [#9](https://github.com/modjolt/modjolt/pull/9), [#10](https://github.com/modjolt/modjolt/pull/10)), [@MuhammadWahaj075](https://github.com/MuhammadWahaj075) ([#25](https://github.com/modjolt/modjolt/pull/25), [#29](https://github.com/modjolt/modjolt/pull/29), [#30](https://github.com/modjolt/modjolt/pull/30)), [@haseemajaz](https://github.com/haseemajaz) ([#31](https://github.com/modjolt/modjolt/pull/31)), [@limeefun](https://github.com/limeefun) ([#32](https://github.com/modjolt/modjolt/pull/32)), [@Terru03](https://github.com/Terru03) ([#33](https://github.com/modjolt/modjolt/pull/33)), [@Divyanshgupta2580](https://github.com/Divyanshgupta2580) ([#38](https://github.com/modjolt/modjolt/pull/38)). Thank you. Every merged pull request gets its author a place on this line.
+**Contributors:** [@segfaulrr](https://github.com/segfaulrr) ([#8](https://github.com/modjolt/modjolt/pull/8), [#9](https://github.com/modjolt/modjolt/pull/9), [#10](https://github.com/modjolt/modjolt/pull/10)), [@MuhammadWahaj075](https://github.com/MuhammadWahaj075) ([#25](https://github.com/modjolt/modjolt/pull/25), [#29](https://github.com/modjolt/modjolt/pull/29), [#30](https://github.com/modjolt/modjolt/pull/30)), [@haseemajaz](https://github.com/haseemajaz) ([#31](https://github.com/modjolt/modjolt/pull/31)), [@limeefun](https://github.com/limeefun) ([#32](https://github.com/modjolt/modjolt/pull/32)), [@Terru03](https://github.com/Terru03) ([#33](https://github.com/modjolt/modjolt/pull/33)), [@Divyanshgupta2580](https://github.com/Divyanshgupta2580) ([#38](https://github.com/modjolt/modjolt/pull/38)), [@tejavision](https://github.com/tejavision) ([#51](https://github.com/modjolt/modjolt/pull/51)). Thank you. Every merged pull request gets its author a place on this line.
 
 <a name="vscode"></a>
 
@@ -183,7 +183,7 @@ Where a caption says the app **runs on macOS, its checks do not**, the mod works
 
 *Real screenshots of each mod running in its app, taken during the mod's verification run.*
 
-**[See all 68 mods for 37 apps ↓](#the-catalog)**
+**[See all 70 mods for 38 apps ↓](#the-catalog)**
 <!-- FEATURED_MODS:END -->
 
 <a name="keep-it"></a><a name="ai-made-software-easy-to-change-keeping-those-changes-is-the-hard-part"></a>
@@ -206,7 +206,7 @@ Where a caption says the app **runs on macOS, its checks do not**, the mod works
 ## The catalog
 
 <!-- CATALOG:BEGIN -->
-**67 of 68 mods are ready to use today**: someone else can install them with ModJolt 0.4.0-rc.6, on a Mac, or on Linux as checked in our Debian VM. One is published with its checks and evidence, but is **waiting** for a checked way to install it; it doesn't count as ready until it has one.
+**69 of 70 mods are ready to use today**: someone else can install them with ModJolt 0.4.0-rc.6, on a Mac, or on Linux as checked in our Debian VM. One is published with its checks and evidence, but is **waiting** for a checked way to install it; it doesn't count as ready until it has one.
 
 | App | Mod | What you get | Verified on | On a Mac | On Linux | Ready |
 |---|---|---|---|---|---|---|
@@ -245,6 +245,8 @@ Where a caption says the app **runs on macOS, its checks do not**, the mod works
 | **[CyberChef](https://github.com/gchq/CyberChef)** | [brotli](https://github.com/modjolt/cyberchef-brotli) | Brotli Compress and Brotli Decompress operations in CyberChef, lazily loaded. | v11.7.0 | runs; its checks do not | runs; checked in a Debian VM | **ready**: Mac, Linux |
 |  | [zstd](https://github.com/modjolt/cyberchef-zstd) | Zstd Compress and Decompress operations in CyberChef, with Detect File Type and Magic support. | v11.7.0 | runs; its checks do not | not checked yet | **ready**: Mac |
 |  | [svg](https://github.com/modjolt/cyberchef-svg-render) | Render Image shows SVG safely (as an image, no scripts run), with an optional background. | v11.7.0 | runs; its checks do not | runs; checked in a Debian VM | **ready**: Mac, Linux |
+| **[Element](https://github.com/element-hq/element-web)** | [account-notification-sound](https://github.com/modjolt/element-account-notification-sound) | One notification sound for the whole Element account: choose it once in Settings > Notifications. | v1.12.38 | runs; its checks do not | not checked yet | **ready**: Mac, and a [download](https://github.com/modjolt/element-account-notification-sound/releases/latest) |
+|  | [sidebar-favourites-people](https://github.com/modjolt/element-sidebar-favourites-people) | Favourites and People back in Element's space bar, each with an unread badge: Settings > Sidebar. | v1.12.38 | runs; its checks do not | not checked yet | **ready**: Mac, and a [download](https://github.com/modjolt/element-sidebar-favourites-people/releases/latest) |
 | **[AdGuard Home](https://github.com/AdguardTeam/AdGuardHome)** | [rewrite-ttl](https://github.com/modjolt/adguardhome-rewrite-ttl) | DNS rewrites get their own TTL, for example 300 seconds, so devices stop asking again every 10 seconds, while blocked answers keep their short TTL. | v1.0.2 | runs natively | not checked yet | **ready**: Mac, and a [download](https://github.com/modjolt/adguardhome-rewrite-ttl/releases/latest) |
 | **[Atuin](https://github.com/atuinsh/atuin)** | [up-inline](https://github.com/modjolt/atuin-up-inline) | Atuin's up arrow, the classic way: with up_arrow_inline = true, Up and Down step through Atuin history on the command line itself (prefix = what you typed), instead of opening the full-screen search. zsh and bash. | v18.29.0 | runs; its checks do not | not checked yet | **ready**: Mac, and a [download](https://github.com/modjolt/atuin-up-inline/releases/latest) |
 | **[AWS CLI](https://github.com/aws/aws-cli)** | [config-d](https://github.com/modjolt/aws-cli-config-d) | Keep AWS profiles in separate files in ~/.aws/config.d/, one per organization or team, and the AWS CLI reads them all as part of ~/.aws/config. | 2.44.3 | runs natively | not checked yet | **ready**: Mac, and a [download](https://github.com/modjolt/aws-cli-config-d/releases/latest) |
