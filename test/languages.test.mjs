@@ -73,3 +73,12 @@ test('a plain Dart package that only mentions flutter_test stays on dart', () =>
   }));
   assert.equal(pkg.test, 'dart test');
 });
+
+
+test('Zig: build.zig gives zig build --fetch and zig build test, with the cache inside .apex', () => {
+  const files = { 'build.zig': '', 'build.zig.zon': '.{ .name = "demo" }' };
+  const zig = guessCommands(app('zig-app', files));
+  assert.equal(zig.install, 'ZIG_GLOBAL_CACHE_DIR=.apex/zig-cache zig build --fetch');
+  assert.equal(zig.test, 'ZIG_GLOBAL_CACHE_DIR=.apex/zig-cache zig build test');
+  assert.equal(splitInstall(app('zig-foreign', files), zig.install), null);
+});
