@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { newerRelease, releases } from '../src/commands.mjs';
+import { latestRelease, newerRelease, releases } from '../src/commands.mjs';
 
 function makeTaggedRepo(tags) {
   const dir = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'mj-releases-'));
@@ -62,4 +62,15 @@ test('newerRelease compares only same-prefix tags against a monorepo ref', (t) =
   assert.equal(newerRelease(repo, { base: { ref: 'v3.3.1' }, upstream: { url: repo } }), null);
   assert.equal(newerRelease(repo, { base: { ref: 'api/v9.9.9' }, upstream: { url: repo } }), null);
   assert.equal(newerRelease(repo, { base: { ref: 'main' }, upstream: { url: repo } }), null);
+});
+
+test('latestRelease stays on the same monorepo tag prefix', (t) => {
+  const repo = makeTaggedRepo(['v3.3.1', 'api/v0.21.0', 'kustomize/v5.8.2', 'kustomize/v5.8.3']);
+  t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
+
+  assert.equal(latestRelease(repo, 'origin', 'kustomize/v5.8.2').ref, 'kustomize/v5.8.3');
+  assert.equal(latestRelease(repo, 'origin', 'kustomize/v5.8.3').ref, 'kustomize/v5.8.3');
+  assert.equal(latestRelease(repo, 'origin', 'api/v0.21.0').ref, 'api/v0.21.0');
+  assert.equal(latestRelease(repo, 'origin', 'v3.3.1').ref, 'v3.3.1');
+  assert.equal(latestRelease(repo, 'origin').ref, 'v3.3.1');
 });

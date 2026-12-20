@@ -116,7 +116,7 @@ export function newerRelease(root, cfg) {
   return seen.latest && newestFirst(seen.latest, cfg.base.ref) < 0 ? seen.latest : null;
 }
 
-function latestRelease(root, remote, ref = '') {
+export function latestRelease(root, remote, ref = '') {
   const tag = releases(root, 1, ref)[0];
   if (tag) return { ref: tag, sha: git(root, ['rev-list', '-n1', tag]).out.trim() };
   return defaultBranch(root, remote);
@@ -717,7 +717,7 @@ export async function update(a, out) {
   const { remote } = cfg.upstream;
   const f = git(root, ['fetch', '-q', '--tags', '--force', remote], { ok: true });
   if (f.code !== 0) throw new ApexError(`Could not reach upstream: ${f.err.trim().split('\n').pop()}`, 'check the network, then: modjolt update');
-  const target = a._[0] ? resolveRef(root, remote, a._[0]) : latestRelease(root, remote);
+  const target = a._[0] ? resolveRef(root, remote, a._[0]) : latestRelease(root, remote, cfg.base?.ref);
   if (target.sha === cfg.base.sha) {
     out.lines.push(`Already on ${cfg.base.ref}; nothing newer upstream.`);
     return;
