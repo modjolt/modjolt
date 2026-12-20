@@ -54,6 +54,24 @@ export const LANGUAGES = [
     }),
   },
   {
+    name: 'CMake',
+    found: (root) => has(root, 'CMakeLists.txt'),
+    commands: (root) => {
+      // Configure and build under $MODJOLT_BUILD, never ./build. Checks get $MODJOLT_BUILD,
+      // installs do not, so the configure step belongs in build rather than install.
+      const c = {
+        build:
+          'cmake -S . -B "$MODJOLT_BUILD/cmake" -DCMAKE_BUILD_TYPE=Release && cmake --build "$MODJOLT_BUILD/cmake"',
+      };
+      const lists = read(root, 'CMakeLists.txt');
+      if (/enable_testing\s*\(|include\s*\(\s*CTest\b/i.test(lists)) {
+        c.test = 'ctest --test-dir "$MODJOLT_BUILD/cmake" --output-on-failure';
+      }
+      return c;
+    },
+  },
+
+  {
     name: 'Dart',
     found: (root) => has(root, 'pubspec.yaml'),
     commands: (root) => {

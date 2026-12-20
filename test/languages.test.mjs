@@ -73,3 +73,17 @@ test('a plain Dart package that only mentions flutter_test stays on dart', () =>
   }));
   assert.equal(pkg.test, 'dart test');
 });
+
+
+test('CMake: CMakeLists.txt configures into $MODJOLT_BUILD in build, and only tests when enabled', () => {
+  const base = 'cmake_minimum_required(VERSION 3.20)\nproject(demo)\n';
+  const withTests = guessCommands(app('cmake-tests', { 'CMakeLists.txt': base + 'enable_testing()\n' }));
+  assert.equal(
+    withTests.build,
+    'cmake -S . -B "$MODJOLT_BUILD/cmake" -DCMAKE_BUILD_TYPE=Release && cmake --build "$MODJOLT_BUILD/cmake"',
+  );
+  assert.equal(withTests.test, 'ctest --test-dir "$MODJOLT_BUILD/cmake" --output-on-failure');
+  assert.equal(withTests.install, undefined, 'install must not use $MODJOLT_BUILD');
+  const noTests = guessCommands(app('cmake-plain', { 'CMakeLists.txt': base }));
+  assert.equal(noTests.test, undefined, 'no tests enabled: nothing is suggested');
+});
