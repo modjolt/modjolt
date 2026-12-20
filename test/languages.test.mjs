@@ -73,3 +73,16 @@ test('a plain Dart package that only mentions flutter_test stays on dart', () =>
   }));
   assert.equal(pkg.test, 'dart test');
 });
+
+
+test('Haskell: .cabal/cabal.project use Cabal, stack.yaml uses Stack, caches inside .apex', () => {
+  const cabal = guessCommands(app('hs-cabal', { 'demo.cabal': 'name: demo\n' }));
+  assert.equal(
+    cabal.install,
+    'CABAL_DIR=.apex/cabal cabal update && CABAL_DIR=.apex/cabal cabal build --only-dependencies --enable-tests',
+  );
+  assert.equal(cabal.test, 'CABAL_DIR=.apex/cabal cabal test');
+  const stack = guessCommands(app('hs-stack', { 'stack.yaml': '', 'demo.cabal': '' }));
+  assert.equal(stack.install, 'STACK_ROOT=.apex/stack stack build --only-dependencies --test');
+  assert.equal(stack.test, 'STACK_ROOT=.apex/stack stack test');
+});
