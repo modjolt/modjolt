@@ -54,6 +54,19 @@ export const LANGUAGES = [
     }),
   },
   {
+    name: 'Deno',
+    found: (root) => !has(root, 'package.json') && (has(root, 'deno.json') || has(root, 'deno.jsonc')),
+    commands: (root) => {
+      const d = 'DENO_DIR=.apex/deno';
+      const config = read(root, 'deno.json') || read(root, 'deno.jsonc');
+      const frozen = has(root, 'deno.lock') ? ' --frozen' : '';
+      // A test task carries the permissions its tests need; never add --allow-all.
+      const test = /["']test["']\s*:/.test(config) ? `${d} deno task test` : `${d} deno test`;
+      return { install: `${d} deno install${frozen}`, test };
+    },
+  },
+
+  {
     name: 'Dart',
     found: (root) => has(root, 'pubspec.yaml'),
     commands: (root) => {

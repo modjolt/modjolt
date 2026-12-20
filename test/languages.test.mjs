@@ -73,3 +73,15 @@ test('a plain Dart package that only mentions flutter_test stays on dart', () =>
   }));
   assert.equal(pkg.test, 'dart test');
 });
+
+
+test('Deno: deno.json gives deno install and deno test, with the cache inside .apex', () => {
+  const task = guessCommands(app('deno-task', { 'deno.json': '{"tasks":{"test":"deno test --allow-net"}}' }));
+  assert.equal(task.install, 'DENO_DIR=.apex/deno deno install');
+  assert.equal(task.test, 'DENO_DIR=.apex/deno deno task test');
+  const plain = guessCommands(app('deno-plain', { 'deno.json': '{}', 'deno.lock': '' }));
+  assert.equal(plain.install, 'DENO_DIR=.apex/deno deno install --frozen');
+  assert.equal(plain.test, 'DENO_DIR=.apex/deno deno test');
+  const nodeFirst = guessCommands(app('deno-node', { 'deno.json': '{}', 'package.json': '{}' }));
+  assert.equal(nodeFirst.install, 'npm install', 'package.json wins over deno.json');
+});
