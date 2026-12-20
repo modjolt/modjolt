@@ -50,3 +50,26 @@ test('Swift: Package.swift builds and tests into .apex/swift; Xcode-only apps ar
   assert.equal(xcode.build, undefined);
   assert.equal(xcode.test, undefined);
 });
+
+test('Dart: pubspec.yaml gives pub get and dart test, with the package cache inside .apex', () => {
+  const files = { 'pubspec.yaml': 'name: demo\nenvironment:\n  sdk: ^3.5.0\ndependencies:\n  path: ^1.9.0\n' };
+  const dart = guessCommands(app('dart-pkg', files));
+  assert.equal(dart.install, 'PUB_CACHE=.apex/pub-cache dart pub get');
+  assert.equal(dart.test, 'dart test');
+  assert.equal(splitInstall(app('dart-foreign', files), dart.install), null);
+});
+
+test('Flutter: flutter under dependencies switches the commands to flutter', () => {
+  const flutter = guessCommands(app('flutter-app', {
+    'pubspec.yaml': 'name: demo\ndependencies:\n  flutter:\n    sdk: flutter\n  cupertino_icons: ^1.0.8\n',
+  }));
+  assert.equal(flutter.install, 'PUB_CACHE=.apex/pub-cache flutter pub get');
+  assert.equal(flutter.test, 'flutter test');
+});
+
+test('a plain Dart package that only mentions flutter_test stays on dart', () => {
+  const pkg = guessCommands(app('dart-test-only', {
+    'pubspec.yaml': 'name: demo\ndev_dependencies:\n  flutter_test:\n    sdk: flutter\n',
+  }));
+  assert.equal(pkg.test, 'dart test');
+});
