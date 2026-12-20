@@ -54,6 +54,15 @@ export const LANGUAGES = [
     }),
   },
   {
+    name: 'Zig',
+    found: (root) => has(root, 'build.zig'),
+    commands: () => ({
+      install: 'ZIG_GLOBAL_CACHE_DIR=.apex/zig-cache zig build --fetch',
+      test: 'ZIG_GLOBAL_CACHE_DIR=.apex/zig-cache zig build test',
+    }),
+  },
+
+  {
     name: 'Dart',
     found: (root) => has(root, 'pubspec.yaml'),
     commands: (root) => {
