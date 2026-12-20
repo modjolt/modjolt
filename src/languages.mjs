@@ -54,6 +54,32 @@ export const LANGUAGES = [
     }),
   },
   {
+    name: 'Gleam',
+    found: (root) => has(root, 'gleam.toml'),
+    commands: (root) => {
+      // Gleam caches Hex tarballs in the user's cache folder (~/.cache/gleam on Linux).
+      // XDG_CACHE_HOME moves that cache under .apex/cache/gleam, the one folder in .apex an
+      // isolated step may write (like Swift's .apex/cache/swift); Gleam appends gleam/hex/…
+      // below it. It must be absolute, so $PWD, not a path a subprocess could resolve elsewhere.
+      // Gleam has no build-folder flag for deps download or test, so packages and compiled
+      // output stay in the project's own build/ (build/packages, build/dev/…), never
+      // $MODJOLT_BUILD, which only the build step receives.
+      const env = 'XDG_CACHE_HOME="$PWD/.apex/cache/gleam"';
+      // target is a top-level key (erlang unless it says javascript); runtime sits in [javascript].
+      let section = '', target = 'erlang', runtime = 'node';
+      for (const line of read(root, 'gleam.toml').split('\n')) {
+        const table = line.match(/^\s*\[([^\]]+)\]/);
+        if (table) section = table[1].trim();
+        else if (!section && /^\s*target\s*=\s*["']javascript["']/.test(line)) target = 'javascript';
+        else if (section === 'javascript') runtime = (line.match(/^\s*runtime\s*=\s*["'](node|deno|bun)["']/) || [])[1] || runtime;
+      }
+      const needs = target === 'javascript'
+        ? `gleam.toml targets JavaScript, so gleam test needs ${runtime === 'node' ? 'Node.js' : runtime} installed`
+        : 'gleam.toml targets Erlang (the default), so gleam test needs Erlang/OTP installed';
+      return { install: `${env} gleam deps download`, test: `${env} gleam test`, hints: [needs] };
+    },
+  },
+  {
     name: 'PHP',
     found: (root) => has(root, 'composer.json'),
     commands: (root) => {

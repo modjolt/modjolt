@@ -75,6 +75,18 @@ test('a plain Dart package that only mentions flutter_test stays on dart', () =>
 });
 
 
+test('Gleam: gleam.toml gives deps download and gleam test, with the Hex cache inside .apex/cache/gleam', () => {
+  const erlang = guessCommands(app('gleam-erlang', { 'gleam.toml': 'name = "demo"\nversion = "1.0.0"\n' }));
+  assert.equal(erlang.install, 'XDG_CACHE_HOME="$PWD/.apex/cache/gleam" gleam deps download');
+  assert.equal(erlang.test, 'XDG_CACHE_HOME="$PWD/.apex/cache/gleam" gleam test');
+  assert.match(erlang.hints[0], /Erlang/);
+  assert.equal(splitInstall(app('gleam-foreign', { 'gleam.toml': 'name = "demo"\n' }), erlang.install), null);
+
+  const js = guessCommands(app('gleam-js', { 'gleam.toml': 'name = "demo"\ntarget = "javascript"\n\n[javascript]\nruntime = "deno"\n' }));
+  assert.equal(js.test, 'XDG_CACHE_HOME="$PWD/.apex/cache/gleam" gleam test');
+  assert.match(js.hints[0], /deno/);
+});
+
 test('PHP: composer.json gives composer install with a local cache, and the test the app declares', () => {
   const script = guessCommands(app('php-script', { 'composer.json': '{"scripts":{"test":"phpunit"}}' }));
   assert.equal(script.install, 'COMPOSER_CACHE_DIR=.apex/composer-cache composer install');
