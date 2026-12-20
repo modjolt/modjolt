@@ -54,6 +54,26 @@ export const LANGUAGES = [
     }),
   },
   {
+    name: 'Haskell',
+    found: (root) => has(root, 'stack.yaml') || has(root, 'cabal.project')
+      || fs.readdirSync(root).some((f) => f.endsWith('.cabal')),
+    commands: (root) => {
+      if (has(root, 'stack.yaml')) {
+        return {
+          install: 'STACK_ROOT=.apex/stack stack build --only-dependencies --test',
+          test: 'STACK_ROOT=.apex/stack stack test',
+        };
+      }
+      // A fresh CABAL_DIR has no package index: cabal update first.
+      return {
+        install:
+          'CABAL_DIR=.apex/cabal cabal update && CABAL_DIR=.apex/cabal cabal build --only-dependencies --enable-tests',
+        test: 'CABAL_DIR=.apex/cabal cabal test',
+      };
+    },
+  },
+
+  {
     name: 'Dart',
     found: (root) => has(root, 'pubspec.yaml'),
     commands: (root) => {
