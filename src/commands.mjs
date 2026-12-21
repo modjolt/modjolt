@@ -398,7 +398,9 @@ export async function check(a, out) {
   }
   const before = cfg.open && !cfg.order.includes(cfg.open) && !isDirty(root) && bad.length > 0 && !noAnswer.length && bad.every((b) => b.id === cfg.open);
   if (before) {
-    // a new mod, no code yet: failing behaviour checks are exactly what should happen
+    // a new mod, no code yet: failing behaviour checks are exactly what should happen. This is the run without the mod
+    // that save's proof takes from memory, so its output is kept where save's own run without the mod writes
+    for (const b of bad) { try { fs.copyFileSync(b.log, b.log.replace(/\.log$/, '--without-the-mod.log')); } catch { /* no log */ } }
     out.lines.push(...bad.map((b) => `  ✗ ${b.id} / ${b.name}: fails before the change. It said: ${lastLine(b.log)}\n      full output: ${b.log}`));
     out.lines.push(`${total - bad.length} pass (guards), ${bad.length} fail as expected, in ${secs(Date.now() - t0)}`);
     out.lines.push('  Make sure each one fails for the right reason (the behaviour is missing), not because the check itself is broken or the app did not start.');

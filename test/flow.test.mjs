@@ -80,6 +80,7 @@ function addShout(p) {
   ok(p.run('check', 'add', 'shout', 'sh "$APEX_CHECKS/shout.sh"'));
   ok(p.run('check', 'add', 'plain', 'sh "$MODJOLT_CHECKS/plain.sh"'));
   assert.match(ok(p.run('check', 'shout')).out, /1 pass \(guards\), 1 fail as expected/, 'before the change: the behaviour check fails, the guard passes');
+  assert.ok(fs.existsSync(path.join(p.root, '.apex/logs/shout--shout--without-the-mod.log')), 'the run before the change is kept as the run without the mod');
   fs.writeFileSync(path.join(p.root, 'greet'),
     '#!/bin/sh\n. ./lib\nif [ "$1" = "--shout" ]; then shift; upper "hello ${1:-world}"; exit; fi\nname=${1:-world}\necho "hello $name"\n');
   return ok(p.run('save'));
