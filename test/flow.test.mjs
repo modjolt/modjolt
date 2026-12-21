@@ -378,10 +378,16 @@ test('untrusted imports: sensitive mods wait for the user; an agent cannot appro
   assert.equal(p.run('import', mk('net', diff('x.txt', 'x'), [{ name: 'n', run: 'true', net: true }])).code, 2);
   assert.match(p.run('import', mk('exec', diff('x.js', 'require("child_process").execSync("id")'))).out, /runs other programs/);
   assert.match(p.run('import', mk('esc', diff('../../outside', 'x'))).out, /Refused: the mod tries to write outside/);
+  // a path in quotes is refused, not guessed at (it would pass by the checks on where a mod writes)
+  const quotedDiff = 'diff --git "a/.apex/x" "b/.apex/x"\nnew file mode 100644\n--- /dev/null\n+++ "b/.apex/x"\n@@ -0,0 +1 @@\n+x\n';
+  assert.match(p.run('import', mk('quoted', quotedDiff)).out, /Refused: the mod's code names a file in quotes/);
+  // a rename's target is checked like any other path
+  const renamed = 'diff --git a/x.txt b/x.txt\nsimilarity index 100%\nrename from x.txt\nrename to .apex/x.txt\n';
+  assert.match(p.run('import', mk('renamed', renamed)).out, /Refused: the mod tries to write outside/);
   const linked = mk('link', diff('x.txt', 'x'));
   fs.symlinkSync(os.homedir(), path.join(linked, 'checks', 'home'));
   assert.match(p.run('import', linked).out, /Refused: the mod contains a link/);
-  assert.doesNotMatch(ok(p.run('status')).out, /ci|net|exec|esc|link/);
+  assert.doesNotMatch(ok(p.run('status')).out, /ci|net|exec|esc|link|quoted|renamed/);
 });
 
 test('sandbox: an imported mod\'s check cannot reach the network, the home folder or ModJolt\'s records', { skip: NO_SANDBOX || (process.platform !== 'darwin' && process.platform !== 'linux')}, () => {

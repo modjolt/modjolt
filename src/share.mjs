@@ -880,9 +880,12 @@ function validate(dir, root = null) {
   const patch = [main, ...others].join('\n');
   // what a person reads: each distinct version once (patches/ usually repeats patch.diff for other releases)
   const shown = [...new Set([main, ...others].map((x) => x.trim()).filter(Boolean))];
+  // a path git writes in quotes (unusual characters) would pass by every check below unseen: refused, never guessed at
+  const quoted = patch.match(/^(?:diff --git .*"|(?:---|\+\+\+) "|(?:rename|copy) (?:from|to) ")/m);
+  if (quoted) throw new ApexError(`Refused: the mod's code names a file in quotes (${quoted[0].slice(0, 80)}); ModJolt can't check where it writes.`);
   const files = new Set();
-  for (const m of patch.matchAll(/^(?:diff --git a\/(.+?) b\/(.+)|(?:---|\+\+\+) [ab]\/(.+))$/gm)) {
-    for (const f of [m[1], m[2], m[3]]) if (f) files.add(f.trim());
+  for (const m of patch.matchAll(/^(?:diff --git a\/(.+?) b\/(.+)|(?:---|\+\+\+) [ab]\/(.+)|(?:rename|copy) (?:from|to) (.+))$/gm)) {
+    for (const f of [m[1], m[2], m[3], m[4]]) if (f) files.add(f.trim());
   }
   for (const f of files) {
     const n = path.posix.normalize(f);
@@ -954,12 +957,19 @@ function contentHash(dir, mod, patch) {
 // What an approval is bound to: the mod's identity (code, checks and their permissions, check
 // files, intent) plus everything else that runs or decides what runs: the pinned parents, the
 // commands it brings, the app it is for. Change any of it and it asks again.
-function approvalHash(identity, mod) {
+// The intent and the code hashed apart: the identity joins its parts with a separator, so text moved from intent.md
+// into the code would keep the same identity. An approval binds to each part on its own as well.
+function partsOf(dir, patch) {
+  const intent = fs.existsSync(path.join(dir, 'intent.md')) ? fs.readFileSync(path.join(dir, 'intent.md'), 'utf8') : '';
+  return `parts/1 ${sha256(intent)} ${sha256(patch)}`;
+}
+
+function approvalHash(identity, mod, parts) {
   const parents = (mod.requires || []).map((r) => `${r.id}@${r.hash || ''}`).sort().join(',');
   const setup = JSON.stringify(mod.setup && typeof mod.setup === 'object' ? Object.fromEntries(Object.entries(mod.setup).sort()) : {});
   // a config overlay's settings (roots, version command, pattern and pin, every file's strategy and executable flag)
   const overlay = mod.overlay ? [`overlay/1 ${stableJson(mod.overlay)}`] : [];
-  return sha256(['approval/1', identity, parents, setup, String(mod.app || ''), ...overlay].join('\n'));
+  return sha256(['approval/2', identity, parts, parents, setup, String(mod.app || ''), ...overlay].join('\n'));
 }
 
 /**
@@ -973,7 +983,7 @@ export function approvedCopy(root, id) {
   let v;
   try { v = validate(dir, root); } catch (e) { return { why: e.message }; }
   const identity = contentHash(dir, v.mod, v.patch);
-  const approval = approvalHash(identity, v.mod);
+  const approval = approvalHash(identity, v.mod, partsOf(dir, v.patch));
   if (identity !== rec.hash || approval !== rec.approval) return { why: 'it changed after it arrived' };
   if (!approvedHash(approval)) return { why: 'it is not approved' };
   return { dir, approval, requires: v.mod.requires };
@@ -1092,7 +1102,7 @@ export async function importCmd(a, out) {
       const id = v.mod.id;
       const hash = contentHash(dir, v.mod, v.patch);
       // bound to the mod exactly as it arrived (staging adapts its setup to this copy afterwards)
-      const approval = approvalHash(hash, structuredClone(v.mod));
+      const approval = approvalHash(hash, structuredClone(v.mod), partsOf(dir, v.patch));
       if (pin && depth > 0 && pin.id === id && pin.hash && pin.hash !== hash) {
         throw new ApexError(`"${id}" at ${source} is not the version the mod that needs it was built on (expected ${pin.hash.slice(0, 12)}, found ${hash.slice(0, 12)}). Nothing was changed.`, 'ask the mod\'s author which version it needs, or import that exact version first (a commit-pinned address)', 2);
       }
@@ -1426,7 +1436,7 @@ export async function approve(a, out) {
       const rec = readJson(path.join(pend, '.pending.json'), {});
       // what is shown is what is approved: the files on disk must still be the ones that arrived
       const identity = contentHash(pend, v.mod, v.patch);
-      if (identity !== rec.hash || approvalHash(identity, v.mod) !== rec.approval) {
+      if (identity !== rec.hash || approvalHash(identity, v.mod, partsOf(pend, v.patch)) !== rec.approval) {
         throw new ApexError(`"${id}" changed after it arrived; it is not the content that was screened. Nothing was approved.`, 'modjolt import <its source> again, then show it to the user', 2);
       }
       const it = { id, hash: rec.approval, source: rec.source, v, build: typeof v.mod.setup?.build === 'string' && v.mod.setup.build.length < MAX_COMMAND ? v.mod.setup.build : null, intent: fs.existsSync(path.join(pend, 'intent.md')) ? fs.readFileSync(path.join(pend, 'intent.md'), 'utf8').trim() : '', where: path.join(pend, 'patch.diff') };
