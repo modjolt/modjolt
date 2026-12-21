@@ -35,6 +35,12 @@ test(`doctor: no sandbox is said, with the reason, and exits 1 (${forced ? 'Ubun
   if (forced || ubuntuLike()) assert.match(json.reason, APPARMOR);
   else assert.equal(json.reason, SANDBOX_REASON);
   assert.ok(json.lines.includes(`sandbox: none (${json.reason}). Your own mods work; someone else's mods, and the checks of a config overlay (Omarchy), are refused on this machine.`), json.lines.join('\n'));
+  // what stops a first mod is reported too: git, Node.js, disk space, GitHub
+  assert.equal(json.git, true);
+  assert.equal(json.nodeSupported, true);
+  assert.equal(typeof json.diskFreeGB, 'number');
+  assert.equal(typeof json.github, 'boolean');
+  assert.ok(json.lines.some((l) => /^git: \d/.test(l)) && json.lines.some((l) => /^disk: [\d.]+ GB free/.test(l)) && json.lines.some((l) => /^github\.com: /.test(l)), json.lines.join('\n'));
   if (process.platform === 'linux') assert.match(json.lines.find((l) => l.startsWith('browser for checks:')) || '', /^browser for checks: refused \(.*\)\. Checks that start "\$CHROME" fail with this reason; ModJolt never starts the browser without its own sandbox\.$/);
 });
 

@@ -69,14 +69,41 @@ export function envNote(s, max = 320) {
   return `${head.slice(0, head.lastIndexOf(' ') > 0 ? head.lastIndexOf(' ') : max)} …`;
 }
 
+// Build tools a catalog mod's note names, and the commands that show each is on this machine. Read from the note's
+// words, so a mod whose note names none of these gets no line (never a guess that something is missing).
+const TOOLS = [
+  [/\blibtool\b/i, 'libtool', ['libtoolize', 'glibtoolize'], 'brew install libtool'],
+  [/\bautoconf\b|\bautotools\b/i, 'autoconf', ['autoconf'], 'brew install autoconf'],
+  [/\bautomake\b|\bautotools\b/i, 'automake', ['automake'], 'brew install automake'],
+  [/\bCargo\b|\bRust\b/, 'Rust (cargo)', ['cargo'], 'https://rustup.rs'],
+  [/\bGo 1\.\d+|\bwith Go\b|\bNeeds Go\b/, 'Go', ['go'], 'brew install go'],
+  [/\bpnpm\b/, 'pnpm', ['pnpm'], 'corepack enable pnpm'],
+  [/\buv\b/, 'uv', ['uv'], 'brew install uv'],
+  [/\bC(?:\/C\+\+)? compiler\b/, 'a C compiler', ['cc'], 'xcode-select --install'],
+];
+const onPath = (cmd) => (process.env.PATH || '').split(path.delimiter).some((d) => d && fs.existsSync(path.join(d, cmd)));
+/** [{ name, how }] for the tools the mod's build note names that are not on this machine's PATH. */
+export function missingTools(m, has = onPath) {
+  const note = String(m.environments?.buildNote || '');
+  // a tool the install puts in place itself ("puts pnpm inside .apex") is not needed beforehand
+  return TOOLS.filter(([re, name]) => re.test(note) && !new RegExp(`puts ${name.split(' ')[0]} inside`, 'i').test(note))
+    .filter(([, , cmds]) => !cmds.some(has)).map(([, name, , how]) => ({ name, how }));
+}
+
 /** Short lines describing one catalog mod: what it is, the app version, readiness here, and the import. */
 export function describe(m) {
   const pin = pinOf(m);
+  const missing = missingTools(m);
+  const lack = missing.length ? [
+    `      ! to build it here, this ${OS_NAME === 'macOS' ? 'Mac' : 'machine'} is missing: ${missing.map((t) => `${t.name} (${t.how})`).join(', ')}. Ask the user before installing anything.`,
+    ...(m.download ? [`      or, without building: the ready download ${m.download}`] : []),
+  ] : [];
   return [
     `  - ${m.id}   for ${m.app}${pin.upstream ? ` ${pin.upstream}` : ''}   ${OS_NAME}: ${readyHere(m) ? 'ready, ' : 'not ready: '}${COMPAT[compatHere(m)]}${readyHere(m) || compatHere(m) === 'unverified' && !m.environments?.[OS] ? '' : ` (${envNote(m.environments?.[OS])})`}`,
     `      ${String(m.benefit || '').replace(/\s+/g, ' ').slice(0, 160)}`,
     `      ref: ${refOf(m)}`,
     `      modjolt import ${refOf(m)}`,
+    ...lack,
   ];
 }
 

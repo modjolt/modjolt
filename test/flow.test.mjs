@@ -317,6 +317,8 @@ test('update: clean carry costs no agent work; conflict stops, continue finishes
   assert.equal(r.code, 2);
   assert.match(r.out, /"shout" conflicts with the new code/);
   assert.match(r.out, /what upstream changed in the files it touches/);
+  // coming back later: status says first that an update is stopped part way, and where
+  assert.match(p.run('status').out, /! an update to v2\.0 is stopped part way: conflict markers in greet\./);
   // abort puts everything back
   ok(p.run('abort'));
   assert.equal(sh(p.root, 'sh greet --shout bob').trim(), 'HELLO BOB');

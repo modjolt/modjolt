@@ -40,7 +40,7 @@ Claude fetches [HTTPie](https://github.com/httpie/cli) and adds a ready mod that
 Tried on a Mac on 2026-12-20: approved in the window, then HTTPie 3.2.4 with the mod in 41 seconds, 3 tests green. Any other mod: `/modjolt:try <what it does>`, for example `/modjolt:try helm package values`.
 <!-- VERIFIED_INSTALL:END -->
 
-<sub>Needs Node.js 20, 22 or 24 and git; Claude tells you if something is missing. Linux also needs bubblewrap ([platforms](docs/PLATFORMS.md)). Early access: [what works today](#early-access).</sub>
+<sub>Needs Node.js 20, 22 or 24 and git; Claude tells you if something is missing. Linux also needs bubblewrap ([platforms](docs/PLATFORMS.md)). Early access: [what works today](#early-access). Installed before? Claude Code does not update this plugin on its own: `claude plugin marketplace update modjolt && claude plugin update modjolt@modjolt` in a terminal, then restart it.</sub>
 
 ## Why ModJolt
 

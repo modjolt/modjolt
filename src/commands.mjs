@@ -863,6 +863,13 @@ export async function status(a, out) {
   const cfg = loadCfg(root);
   const op = loadOp(root);
   out.lines.push(`${cfg.app}  ·  version ${cfg.base.ref}  ·  ${root}`);
+  // an update (or import) stopped part way is the first thing to say: someone coming back later, or a new agent
+  // session, would otherwise read "NOT CHECKED" below and not know why
+  if (op) {
+    const conflicted = git(root, ['diff', '--name-only', '--diff-filter=U'], { ok: true }).out.trim().split('\n').filter(Boolean);
+    const what = op.type === 'update' && op.base?.ref ? `an update to ${op.base.ref}` : `an ${op.type}`;
+    out.lines.push(`  ! ${what} is stopped part way${conflicted.length ? `: conflict markers in ${conflicted.slice(0, 5).join(', ')}` : ''}.${cfg.use?.kind === 'link' ? ' The command in use still runs the last good state.' : ''}`);
+  }
   // what follows describes the live branch; a copy left elsewhere (an interrupted modjolt test) is said first
   const off = !op && offLive(root);
   if (off) {
@@ -1103,6 +1110,18 @@ export async function doctor(a, out) {
       : 'browser for checks: none found (Google Chrome or Chromium in /Applications, or CHROME)');
     browser = { ok: !!chrome, chrome: chrome || null, why: chrome ? null : 'no browser found', untrusted: 'refused' };
   }
-  out.json = { platform: process.platform, sandbox: kind, reason: s.reason || null, wsl: !!(s.wsl && s.wsl.wsl), ...(browser ? { browser: { ok: !!browser.ok, chrome: browser.chrome || null, reason: browser.ok ? null : browser.why, ...(browser.untrusted ? { untrusted: browser.untrusted } : {}) } } : {}) };
-  if (!kind) out.code = 1;
+  // what stops a first mod before any of the above matters: git, a Node.js ModJolt supports, room for app copies
+  // (a large app is several GB), and GitHub within reach (apps and mods come from there)
+  const gitV = run('git', ['--version'], { ok: true });
+  out.lines.push(gitV.code === 0 ? `git: ${gitV.out.trim().replace(/^git version /, '')}` : `git: not found. ModJolt needs it${process.platform === 'darwin' ? ' (xcode-select --install)' : ''}`);
+  const major = Number(process.versions.node.split('.')[0]);
+  const nodeOk = major >= 20;
+  if (!nodeOk) out.lines.push(`node: ${process.versions.node} is older than ModJolt supports (20, 22 or 24)`);
+  let free = null;
+  try { const st = fs.statfsSync(fs.existsSync(apexHome()) ? apexHome() : os.homedir()); free = (st.bavail * st.bsize) / 1e9; } catch { /* unknown */ }
+  if (free !== null) out.lines.push(`disk: ${free.toFixed(1)} GB free where app copies go${free < 5 ? '. Low: a large app (VS Code, about 5 GB) will not fit; a small one (HTTPie, jq) will' : ''}`);
+  const gh = run('git', ['ls-remote', '--heads', 'https://github.com/modjolt/modjolt'], { ok: true, timeout: 8000, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } });
+  out.lines.push(gh.code === 0 ? 'github.com: reachable' : `github.com: not reachable (${(gh.err || '').trim().split('\n').pop() || 'no answer in 8s'}). Apps and mods are fetched from there.`);
+  out.json = { platform: process.platform, sandbox: kind, reason: s.reason || null, wsl: !!(s.wsl && s.wsl.wsl), git: gitV.code === 0, node: process.versions.node, nodeSupported: nodeOk, diskFreeGB: free === null ? null : Math.round(free * 10) / 10, github: gh.code === 0, ...(browser ? { browser: { ok: !!browser.ok, chrome: browser.chrome || null, reason: browser.ok ? null : browser.why, ...(browser.untrusted ? { untrusted: browser.untrusted } : {}) } } : {}) };
+  if (!kind || gitV.code !== 0) out.code = 1;
 }

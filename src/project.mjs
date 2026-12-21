@@ -284,6 +284,19 @@ export function readablePython() {
   return '/usr/bin/python3';
 }
 
+/** The commands a Python app declares (pyproject [project.scripts], setup.cfg or setup.py console_scripts), in order. */
+export function pythonScripts(root) {
+  const read = (f) => { try { return fs.readFileSync(path.join(root, f), 'utf8'); } catch { return ''; } };
+  const names = [];
+  const py = read('pyproject.toml').match(/^\[project\.scripts\]\s*\n([\s\S]*?)(?=^\[|(?![\s\S]))/m);
+  if (py) for (const m of py[1].matchAll(/^\s*"?([A-Za-z0-9._-]+)"?\s*=/gm)) names.push(m[1]);
+  const cfg = read('setup.cfg').match(/^console_scripts\s*=\s*\n((?:[ \t]+\S.*\n?)+)/m);
+  if (cfg) for (const m of cfg[1].matchAll(/^\s+([A-Za-z0-9._-]+)\s*=/gm)) names.push(m[1]);
+  const sp = read('setup.py').match(/['"]console_scripts['"]\s*:\s*\[([^\]]*)\]/);
+  if (sp) for (const m of sp[1].matchAll(/['"]\s*([A-Za-z0-9._-]+)\s*=/g)) names.push(m[1]);
+  return [...new Set(names)];
+}
+
 export function guessCommands(root) {
   const has = (f) => fs.existsSync(path.join(root, f));
   const c = {};
@@ -313,6 +326,10 @@ export function guessCommands(root) {
       : uv ? `uv venv -q --clear -p ${quoteArg(readablePython())} .apex/venv && uv pip install -q -p .apex/venv/bin/python ${what}`
       : `python3 -m venv .apex/venv && .apex/venv/bin/pip install -q ${what}`;
     c.hints = ['Python runs from the private environment: .apex/venv/bin/python'];
+    // a command-line app: its own command from the private environment (the first one it declares), so `use --link`
+    // works without the person working out how the copy starts
+    const script = pythonScripts(root)[0];
+    if (script) c.run = path.join(root, '.apex', 'venv', 'bin', script);
     if (nodeInstall) c.hints.push(`the app also has front-end packages (package.json). If its pages need them, add to the install: && (${nodeInstall})`);
   } else if (nodeInstall) c.install = nodeInstall;
   else if (has('go.mod') && !has('vendor/modules.txt')) c.install = 'go mod download';

@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { ApexError, run, shell } from './util.mjs';
-import { loadCfg, loadMod, requireRoot, saveCfg, treeSha, isDirty } from './project.mjs';
+import { loadCfg, loadMod, requireRoot, saveCfg, treeSha, isDirty, pythonScripts } from './project.mjs';
 import { approveStep, isApproved, modState, notRunLines, overlayPlansWaiting } from './checks.mjs';
 import { activate, activeLine, currentLink, deactivate } from './activate.mjs';
 import { taintedProject } from './sandbox.mjs';
@@ -225,7 +225,9 @@ export async function use(a, out) {
       const first = firstWord(expandVars(cfg.commands?.run || '', root));
       const gone = first && first.startsWith(path.join(root, '.apex', 'build')) && !fs.existsSync(first);
       if (!cfg.commands?.run || gone) {
-        const progs = builtPrograms(root, cfg);
+        // a Python app's own commands in its private environment count as what ModJolt built (the install made them)
+        const pyProgs = pythonScripts(root).map((n) => path.join(root, '.apex', 'venv', 'bin', n)).filter((f) => fs.existsSync(f));
+        const progs = [...pyProgs.slice(0, 1), ...builtPrograms(root, cfg)];
         const pick = progs.length === 1 || (progs[0] && path.basename(progs[0]).toLowerCase() === appName(cfg, root).toLowerCase()) ? progs[0] : null;
         if (!pick) {
           throw new ApexError(`How this copy is started is not recorded${gone ? ' correctly (the recorded program does not exist)' : ' yet'}.${progs.length ? `\n  Programs ModJolt built here:\n    ${progs.slice(0, 6).join('\n    ')}` : ''}`, 'modjolt config run "<command that starts this copy, with full paths>"   then: modjolt use --link');
@@ -235,7 +237,9 @@ export async function use(a, out) {
         out.lines.push(`  starting this copy means running the program ModJolt built: ${pick}   (recorded; change with: modjolt config run "<command>")`);
       }
     }
-    if (typeof a.as !== 'string' && firstWord(expandVars(cfg.commands.run, root)).startsWith(path.join(root, '.apex', 'build'))) name = path.basename(firstWord(expandVars(cfg.commands.run, root)));
+    const runFirst = firstWord(expandVars(cfg.commands.run, root));
+    // named after the program ModJolt built, or the app's own command in its environment (never after the interpreter)
+    if (typeof a.as !== 'string' && (runFirst.startsWith(path.join(root, '.apex', 'build')) || (runFirst.startsWith(path.join(root, '.apex', 'venv', 'bin')) && pythonScripts(root).includes(path.basename(runFirst))))) name = path.basename(firstWord(expandVars(cfg.commands.run, root)));
     if (!/^[A-Za-z0-9._-]+$/.test(name)) throw new ApexError(`"${name}" cannot be a command name.`, 'modjolt use --link --as <name>');
     const where = typeof a.link === 'string' ? a.link : (a._[0] || (typeof a.dir === 'string' ? a.dir : null) || (typeof a.to === 'string' ? a.to : null));
     const dir = path.resolve(where ? where.replace(/^~(?=\/|$)/, os.homedir()) : path.join(os.homedir(), '.local', 'bin'));

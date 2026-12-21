@@ -92,7 +92,7 @@ if (name === 'version' || name === '--version' || name === '-v') {
   // newer release is out: asked of GitHub at most once a day, never waited on for long, never an error.
   try {
     const newer = await newerRelease(mine);
-    if (newer) console.error(`a newer ModJolt is out: ${newer} (this is ${mine}). To update, in Claude Code: /plugin, then Marketplaces, update "modjolt", then update the modjolt plugin. App copies and mods are not touched.`);
+    if (newer) console.error(`a newer ModJolt is out: ${newer} (this is ${mine}). To update, in a terminal: claude plugin marketplace update modjolt && claude plugin update modjolt@modjolt   then restart Claude Code. App copies and mods are not touched.`);
   } catch { /* offline or rate-limited: nothing to say */ }
   process.exit(0);
 }
