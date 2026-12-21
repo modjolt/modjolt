@@ -27,6 +27,7 @@ const HELP = `modjolt — the features you want in open-source apps you use, mad
   modjolt init                                the same, inside a copy you already have
   modjolt new <mod> "<intent>" [--on m]       start a change (a mod), optionally on top of another mod
   modjolt check add <name> "<command>"        add a check to the open mod   (--net, --timeout <s>)
+  modjolt check rm <name>                     take a check out of the open mod (a saved one: then check edit --reason)
   modjolt check [mod]                         run checks
   modjolt save                                prove the mod works, keep the others working, record it
   modjolt discard                             drop the open mod's unsaved changes: back to the last verified state

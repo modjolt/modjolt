@@ -100,6 +100,18 @@ test('save stopped after its commit and before its record: the next save finishe
   assert.match(sh(p.root, 'git log --format=%s').split('\n').filter((l) => l === 'mod: shout').length === 1 ? 'one' : 'many', /one/);
 });
 
+test('a check the sandbox refused a write is not "failing as expected": it says what to do (macOS mktemp), and check rm takes it out', { skip: process.platform !== 'darwin' }, () => {
+  const p = project('check-refused-write');
+  ok(p.run('new', 'shout', 'A --shout flag prints the greeting in capitals.'));
+  ok(p.run('check', 'add', 'scratch', 'd=$(mktemp -d) && test -d "$d" && sh greet --shout bob'));
+  const r = p.run('check', 'shout');
+  assert.doesNotMatch(r.out, /fail as expected/);
+  assert.match(r.out, /mktemp -d "\$TMPDIR\/x\.XXXXXX"/);
+  assert.match(ok(p.run('check', 'rm', 'shout', 'scratch')).out, /check "scratch" removed from "shout"/);
+  assert.ok(!fs.existsSync(path.join(p.root, '.apex/logs/shout--scratch.log')));
+  assert.match(p.run('check', 'remove', 'nope').out, /has no check called "nope"/);
+});
+
 test('create: checks proven red→green, guard recognised, tree clean, one commit per mod', () => {
   const p = project('create');
   const r = addShout(p);

@@ -55,6 +55,8 @@ export function whyBlocked(p, { root, cwd = root, zone = null, build = false, in
     }
   }
   if (zone && inside(a, real(zone))) return null;
+  // macOS mktemp (and anything else asking for the per-user temporary folder) ignores $TMPDIR: name the one fix
+  if (!inside(a, r) && /^\/(?:private\/)?var\/folders\/[^/]+\/[^/]+\/T\//.test(a)) return { rule: 'outside the app', why: 'this is the Mac\'s own temporary folder, closed to isolated steps; macOS mktemp uses it whatever $TMPDIR says', fix: 'give mktemp a place in $TMPDIR: mktemp -d "$TMPDIR/x.XXXXXX" (Python\'s tempfile already uses $TMPDIR)' };
   if (!inside(a, r)) return { rule: 'outside the app', why: 'isolated steps write only inside the app\'s folder and their own zone ($TMPDIR, the stand-in home folder); everything else on this computer is closed to them', fix: 'write temporary files to $TMPDIR and build output to $MODJOLT_BUILD or a build folder inside the app' };
   const rel = path.relative(r, a);
   const segs = rel.split(path.sep);

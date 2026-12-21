@@ -169,7 +169,7 @@ function cacheKey(tree, mod, check, lock, root) {
  * Returns { [modId]: [{name, status: pass|fail|timeout|notrun, ms, cached, reason, log}] }.
  * A check that did not run is never a pass.
  */
-export async function runChecks(root, cfg, ids, { only = null, useCache = true, onResult = () => {} } = {}) {
+export async function runChecks(root, cfg, ids, { only = null, useCache = true, onResult = () => {}, logTag = '' } = {}) {
   const dirty = isDirty(root);
   const tree = dirty ? null : treeSha(root);
   const cache = loadCache(root, cfg);
@@ -235,7 +235,8 @@ export async function runChecks(root, cfg, ids, { only = null, useCache = true, 
           ...(kind ? { NPM_CONFIG_USERCONFIG: '/dev/null' } : {}),
         });
         const argv = (kind && sandboxed(check.run, { root, net: !!check.net })) || unsandboxed(root, check.run);
-        const logFile = path.join(adir(root), 'logs', `${id}--${check.name}.log`);
+        // a run on an earlier state (without the mod: the proof) keeps its own log, so the check's own log stays the last run with the mod
+        const logFile = path.join(adir(root), 'logs', `${id}--${check.name}${logTag}.log`);
         const before = projectFiles(root);
         const r = await runStep(argv, { root, env, logFile, timeoutMs: (check.timeout || DEFAULT_TIMEOUT_S) * 1000 });
         res.ms = r.ms;
@@ -244,6 +245,9 @@ export async function runChecks(root, cfg, ids, { only = null, useCache = true, 
         res.status = r.timedOut ? 'timeout' : r.code === 0 ? 'pass' : 'fail';
         // stopped without an answer (no progress, or retrying a refused write): not a clear failure of the behaviour
         if (r.stalled || r.stopped) { res.status = 'timeout'; res.reason = r.diag.split('\n')[0]; }
+        // the sandbox refused a write the check needed (a scratch file outside $TMPDIR, say): the check could not do its
+        // job, so the failure says nothing about the code. Shown with what to do; never a proof that the mod is needed
+        if (res.status === 'fail' && /was refused these writes by the sandbox/.test(r.diag || '')) { res.refusedWrite = true; res.reason = r.diag; }
         // a check uses the app; it does not change it. What a check leaves in the project would be
         // saved into a mod, installed and run with the user's rights, so it is a failure, not a pass.
         const now = projectFiles(root);
@@ -264,7 +268,7 @@ export async function runChecks(root, cfg, ids, { only = null, useCache = true, 
         if (key && !isDirty(root)) {
           if (res.status === 'pass') cache[key] = { at: Date.now(), ms: r.ms };
           // a clear failure on a known code state is remembered too: it is what proves a mod later
-          else if (res.status === 'fail') cache[`F:${key}`] = { at: Date.now(), ms: r.ms };
+          else if (res.status === 'fail' && !res.refusedWrite && !res.changedApp) cache[`F:${key}`] = { at: Date.now(), ms: r.ms };
         }
       }
       out[id].push(res);
@@ -487,7 +491,7 @@ export async function proveChecks(root, cfg, mod, parentSha, { skip = [] } = {})
   let results = { [mod.id]: known };
   if (torun.length) {
     await atState(root, parentSha, async () => {
-      const ran = await runChecks(root, cfg, [mod.id], { only: torun, useCache: false });
+      const ran = await runChecks(root, cfg, [mod.id], { only: torun, useCache: false, logTag: '--without-the-mod' });
       results = { [mod.id]: [...known, ...ran[mod.id]] };
     });
   }
@@ -498,7 +502,7 @@ export async function proveChecks(root, cfg, mod, parentSha, { skip = [] } = {})
     // without the mod, proves nothing about the mod. It is left with no role, which
     // modState reports as 'incomplete' (never verified), naming it (E56); the next
     // proof run tries it again.
-    if (r.status === 'notrun' || r.status === 'timeout' || r.build || r.changedApp) continue;
+    if (r.status === 'notrun' || r.status === 'timeout' || r.build || r.changedApp || r.refusedWrite) continue;
     const kind = r.status === 'pass' ? 'guard' : 'proven';
     mod.proven[r.name] = { kind, def: defHash(c), files: now.files };
     if (mod.notRunHere) delete mod.notRunHere[r.name];
@@ -525,8 +529,8 @@ export async function resultsAt(root, cfg, mod, sha, names) {
   if (torun.length) {
     if (isDirty(root)) throw new ApexError('internal: needs a clean tree');
     await atState(root, sha, async () => {
-      const ran = await runChecks(root, cfg, [mod.id], { only: torun, useCache: false });
-      for (const r of ran[mod.id]) (r.status === 'pass' ? res.pass : r.status === 'fail' && !r.build && !r.changedApp ? res.fail : res.unclear).push(r.name);
+      const ran = await runChecks(root, cfg, [mod.id], { only: torun, useCache: false, logTag: '--without-the-mod' });
+      for (const r of ran[mod.id]) (r.status === 'pass' ? res.pass : r.status === 'fail' && !r.build && !r.changedApp && !r.refusedWrite ? res.fail : res.unclear).push(r.name);
     });
   }
   return res;

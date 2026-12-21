@@ -371,7 +371,7 @@ export async function check(a, out) {
   const sub = a._[0];
   if (sub === 'add') return checkAdd(root, cfg, a, out);
   if (sub === 'edit') return checkEdit(root, cfg, a, out);
-  if (sub === 'rm') return checkRemove(root, cfg, a, out);
+  if (sub === 'rm' || sub === 'remove') return checkRemove(root, cfg, a, out);
   const op = loadOp(root);
   const all = [...new Set([...(op ? op.order : cfg.order), ...(cfg.open ? [cfg.open] : [])])];
   const ids = sub ? [checkId(sub)] : all;
@@ -385,7 +385,7 @@ export async function check(a, out) {
   let bad = failures(results);
   const total = Object.values(results).flat().length;
   // a build that failed, or a check stopped without an answer, says nothing about the behaviour: never "as expected"
-  const noAnswer = bad.filter((b) => b.build || b.status === 'timeout' || b.status === 'notrun');
+  const noAnswer = bad.filter((b) => b.build || b.refusedWrite || b.changedApp || b.status === 'timeout' || b.status === 'notrun');
   // checks this machine cannot run: said, and nothing stops because of them
   const unrun = notRunHere(bad);
   if (unrun.length) {
@@ -541,9 +541,14 @@ function checkAdd(root, cfg, a, out) {
 }
 
 function checkRemove(root, cfg, a, out) {
-  const mod = targetMod(root, cfg, a);
-  const name = a._[1];
+  // check rm <name>, or check rm <mod> <name>
+  const both = a._.length >= 3 && !a.mod;
+  const mod = targetMod(root, cfg, both ? { ...a, mod: a._[1] } : a);
+  const name = both ? a._[2] : a._[1];
+  if (!name) throw new ApexError('Say which check.', `modjolt check rm <check-name>   (checks of "${mod.id}": ${mod.checks.map((c) => c.name).join(', ') || 'none'})`);
+  if (!mod.checks.some((c) => c.name === name)) throw new ApexError(`"${mod.id}" has no check called "${name}".`, `its checks: ${mod.checks.map((c) => c.name).join(', ') || 'none'}`);
   mod.checks = mod.checks.filter((c) => c.name !== name);
+  fs.rmSync(path.join(adir(root), 'logs', `${mod.id}--${name}.log`), { force: true });
   saveMod(root, mod);
   out.lines.push(`✓ check "${name}" removed from "${mod.id}".`);
   if (mod.lockChecks?.[name]) out.next = `it was a saved check, so put the removal on the record: modjolt check edit ${mod.id} --reason "<why>"`;

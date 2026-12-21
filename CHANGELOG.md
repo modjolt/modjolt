@@ -11,6 +11,9 @@
 - **Fixed:** a Go app with its own `go.work` builds with it when every module the workspace names is inside the app (Kubernetes needed a hand-written build command). A workspace that reaches outside the app is still ignored.
 - **Fixed:** two commands waiting on a lock left by a crashed one can no longer both take it.
 - **Fixed:** `get` with no version no longer takes a version line that stopped long ago as the newest: Metabase gave v1.52 (an enterprise line last tagged in 2025) instead of this month's v0.66. A line whose highest tag is more than half a year older than the most recent release is passed over.
+- **Fixed:** a check whose write the sandbox refused (a bare `mktemp -d` on a Mac, which ignores `$TMPDIR`) is no longer reported as "fails as expected" before the change, nor counted as proof: ModJolt says what was refused and the fix (`mktemp -d "$TMPDIR/x.XXXXXX"`).
+- **Fixed:** after `save`, a check's log is again its last run with the mod; the run without the mod writes `<mod>--<check>--without-the-mod.log` (an agent read the old failure as a new one).
+- **Changed:** `modjolt check rm` is listed in the help, also answers to `check remove` and `check rm <mod> <check>`, and says so when there is no such check (it reported a removal before).
 - **Changed:** `import` no longer says a mod "was made on a copy set up differently" when the only difference is where Python is on each Mac (every first try of the HTTPie mod showed it).
 - **Changed:** under Claude Code, `get` puts the copy in the folder Claude Code was started in, where its shell may work (`/modjolt:try` stopped there before). In a folder that is itself a git repository, or with `MODJOLT_HOME` set, the copy goes to ModJolt's home as before and `get` prints the `/add-dir` line that lets Claude Code in.
 
