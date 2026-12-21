@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import { ApexError, printable } from '../src/util.mjs';
 import { findRoot, loadCfg, logEvent, recoverAway } from '../src/project.mjs';
+import { newerRelease } from '../src/release-check.mjs';
 import { loadOp } from '../src/stack.mjs';
 import { buildCurrent } from '../src/checks.mjs';
 import * as c from '../src/commands.mjs';
@@ -83,7 +84,14 @@ if (!name || name === 'help' || name === '--help' || name === '-h' || args.help 
   process.exit(0);
 }
 if (name === 'version' || name === '--version' || name === '-v') {
-  console.log(JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version);
+  const mine = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
+  console.log(mine);
+  // A plugin from a marketplace other than Anthropic's is not updated by Claude Code on its own, so say when a
+  // newer release is out: asked of GitHub at most once a day, never waited on for long, never an error.
+  try {
+    const newer = await newerRelease(mine);
+    if (newer) console.error(`a newer ModJolt is out: ${newer} (this is ${mine}). To update, in Claude Code: /plugin, then Marketplaces, update "modjolt", then update the modjolt plugin. App copies and mods are not touched.`);
+  } catch { /* offline or rate-limited: nothing to say */ }
   process.exit(0);
 }
 if (name === 'undo') args._ = ['1'];
@@ -104,7 +112,17 @@ async function takeLock() {
     try { pid = Number(fs.readFileSync(`${dir}/pid`, 'utf8')); } catch { /* being written */ }
     let alive = true;
     if (pid) { try { process.kill(pid, 0); } catch { alive = false; } }
-    if (pid && !alive) { fs.rmSync(dir, { recursive: true, force: true }); continue; } // left behind by a crash
+    if (pid && !alive) {
+      // left behind by a crash. Moved aside first (only one waiting command can move it), and removed only if it is still
+      // the dead one: another waiting command may already have replaced it with its own live lock, which is put back.
+      const aside = `${dir}.stale-${process.pid}-${Date.now()}`;
+      try { fs.renameSync(dir, aside); } catch { continue; }
+      let held = 0;
+      try { held = Number(fs.readFileSync(`${aside}/pid`, 'utf8')); } catch { /* none */ }
+      if (held && held !== pid) { try { fs.renameSync(aside, dir); } catch { /* a third one took the name: theirs stands */ } continue; }
+      fs.rmSync(aside, { recursive: true, force: true });
+      continue;
+    }
     if (Date.now() - t > 15000) throw new ApexError('Another modjolt command is still running in this project.', 'wait for it to finish, then run this again (run modjolt commands one after another, not in parallel)', 3);
     await new Promise((r) => setTimeout(r, 150));
   }

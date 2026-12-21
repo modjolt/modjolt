@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { latestRelease, newerRelease, releases } from '../src/commands.mjs';
+import { defaultCopyDir, latestRelease, newerRelease, pickLatest, releases } from '../src/commands.mjs';
 
 function makeTaggedRepo(tags) {
   const dir = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'mj-releases-'));
@@ -73,4 +73,47 @@ test('latestRelease stays on the same monorepo tag prefix', (t) => {
   assert.equal(latestRelease(repo, 'origin', 'api/v0.21.0').ref, 'api/v0.21.0');
   assert.equal(latestRelease(repo, 'origin', 'v3.3.1').ref, 'v3.3.1');
   assert.equal(latestRelease(repo, 'origin').ref, 'v3.3.1');
+});
+
+test('the newest release: a version line that stopped long ago is not newer than this month\'s release, whatever its number', () => {
+  const day = 24 * 3600 * 1000;
+  const now = Date.UTC(2026, 11, 1);
+  // Metabase: an enterprise line last tagged a year ago, the open-source line tagged this month
+  const metabase = { 'v1.52.2.5': now - 400 * day, 'v0.66.1': now, 'v0.66.0': now - 20 * day };
+  assert.equal(pickLatest(Object.keys(metabase), (t) => metabase[t]), 'v0.66.1');
+  // a patch to the older line a few weeks after a new major: the higher number is still the newest
+  const usual = { 'v3.0.0': now - 30 * day, 'v2.9.4': now };
+  assert.equal(pickLatest(Object.keys(usual), (t) => usual[t]), 'v3.0.0');
+  assert.equal(pickLatest([], () => 0), null);
+});
+
+test('get under Claude Code: the copy goes where Claude Code may work, unless the folder is a repository or the home was chosen', () => {
+  const keep = { cwd: process.cwd(), CLAUDECODE: process.env.CLAUDECODE, MODJOLT_HOME: process.env.MODJOLT_HOME, APEX_HOME: process.env.APEX_HOME };
+  const d = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'mj-copydir-')));
+  const home = path.join(d, 'home');
+  const work = path.join(d, 'work');
+  const repo = path.join(d, 'repo');
+  fs.mkdirSync(work); fs.mkdirSync(repo);
+  spawnSync('git', ['init', '-q'], { cwd: repo });
+  try {
+    delete process.env.APEX_HOME;
+    process.env.MODJOLT_HOME = home;
+    delete process.env.CLAUDECODE;
+    process.chdir(work);
+    assert.deepEqual(defaultCopyDir('cli'), { dir: path.join(home, 'cli') }, 'not under Claude Code: as before');
+    process.env.CLAUDECODE = '1';
+    const chosen = defaultCopyDir('cli');
+    assert.equal(chosen.dir, path.join(home, 'cli'), 'a home the person chose stands');
+    assert.match(chosen.note, /\/add-dir /);
+    delete process.env.MODJOLT_HOME;
+    assert.equal(defaultCopyDir('cli').dir, path.join(work, 'cli'), 'into the folder Claude Code works in');
+    process.chdir(repo);
+    const inRepo = defaultCopyDir('cli');
+    assert.notEqual(inRepo.dir, path.join(repo, 'cli'), 'nothing is added to a person\'s own repository');
+    assert.match(inRepo.note, /\/add-dir /);
+  } finally {
+    process.chdir(keep.cwd);
+    for (const k of ['CLAUDECODE', 'MODJOLT_HOME', 'APEX_HOME']) { if (keep[k] === undefined) delete process.env[k]; else process.env[k] = keep[k]; }
+    fs.rmSync(d, { recursive: true, force: true });
+  }
 });

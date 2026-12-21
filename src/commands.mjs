@@ -116,8 +116,23 @@ export function newerRelease(root, cfg) {
   return seen.latest && newestFirst(seen.latest, cfg.base.ref) < 0 ? seen.latest : null;
 }
 
+// A version line that stopped long ago is not the newest, whatever its number: Metabase's v1.52.2.5 (an enterprise line
+// last tagged in 2025) sorts above v0.66.1 (this month). When the highest number was tagged more than this much
+// earlier than the most recent release, the most recent one is taken. A patch to an older line released weeks after
+// a new major (common) is well inside it, so the highest number stands there.
+const ABANDONED_LINE_MS = 180 * 24 * 3600 * 1000;
+export function pickLatest(tags, dateOf) {
+  const byNumber = [...tags].sort(newestFirst)[0];
+  if (!byNumber) return null;
+  const byDate = [...tags].sort((a, b) => (dateOf(b) || 0) - (dateOf(a) || 0))[0];
+  return (dateOf(byDate) || 0) - (dateOf(byNumber) || 0) > ABANDONED_LINE_MS ? byDate : byNumber;
+}
+
 export function latestRelease(root, remote, ref = '') {
-  const tag = releases(root, 1, ref)[0];
+  const prefix = tagPrefix(ref) ?? '';
+  const dates = new Map(git(root, ['for-each-ref', '--format=%(refname:short)%09%(creatordate:unix)', 'refs/tags'], { ok: true }).out.split('\n')
+    .map((l) => l.split('\t')).filter((x) => x.length === 2).map(([t, d]) => [t.trim(), Number(d) * 1000]));
+  const tag = pickLatest([...dates.keys()].filter(samePrefixStable(prefix)), (t) => dates.get(t));
   if (tag) return { ref: tag, sha: git(root, ['rev-list', '-n1', tag]).out.trim() };
   return defaultBranch(root, remote);
 }
@@ -158,13 +173,32 @@ function createProject(root, { remote, url, app, base }) {
   return cfg;
 }
 
+// Where a copy goes when no --dir is given. Claude Code lets its shell enter only the folder it was started in (and
+// folders the person adds), so under Claude Code a copy that would land outside it goes into that folder instead,
+// unless the folder is itself a git repository (a person's own project: nothing is added to it unasked) or the
+// person chose ModJolt's home themselves (MODJOLT_HOME). Then a line says how to let Claude Code in.
+export function defaultCopyDir(name) {
+  const home = path.join(apexHome(), name);
+  if (!process.env.CLAUDECODE) return { dir: home };
+  const real = (p) => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
+  const cwd = real(process.cwd());
+  const homeReal = path.join(real(path.dirname(home)), name);
+  if (homeReal === cwd || homeReal.startsWith(cwd + path.sep)) return { dir: home };
+  const chosen = !!(process.env.MODJOLT_HOME || process.env.APEX_HOME);
+  const inRepo = git(cwd, ['rev-parse', '--is-inside-work-tree'], { ok: true }).code === 0;
+  if (chosen || inRepo) return { dir: home, note: `Claude Code works only inside ${cwd}: to let it into the copy, type /add-dir ${home} in Claude Code (or fetch it again with --dir <a folder inside ${cwd}>)` };
+  return { dir: path.join(cwd, name), note: `the copy is in this folder, where Claude Code can work (another place: --dir <folder>)` };
+}
+
 export async function get(a, out) {
   const target = a._[0];
   if (!target) throw new ApexError('Say which app.', 'modjolt get <github-url | owner/repo | app name>');
   // the mod this copy is for, when import (run outside a copy) sent the person here: the next step imports it
   const forRef = typeof a.for === 'string' && /^[\w@%+=:,./~-][\w@%+=:,./~#-]*$/.test(a.for) ? a.for : null;
   const t = await resolveTarget(target);
-  const dir = path.resolve(a.dir || path.join(apexHome(), t.name));
+  const placed = a.dir ? { dir: a.dir } : defaultCopyDir(t.name);
+  const dir = path.resolve(placed.dir);
+  if (placed.note) out.lines.push(`  ${placed.note}`);
   if (fs.existsSync(path.join(dir, '.apex', 'apex.json'))) {
     out.lines.push(`"${t.name}" is already set up at ${dir}`);
     out.next = forRef ? `cd ${dir}   then: modjolt import ${forRef}` : `cd ${dir} && modjolt status`;
@@ -552,6 +586,18 @@ export async function save(a, out) {
     saveMod(root, { id, title: titleOf(intent), requires: [], checks: [], proven: {} });
   }
   let mod = loadMod(root, id);
+  // a save stopped after it committed the mod and before it recorded it (its output closed early, a kill): the commit
+  // is the work, so the record is finished now instead of the mod being reported as having no changes
+  if (!cfg.order.includes(id)) {
+    const stack = stackCommits(root, cfg.base.sha);
+    const stray = stack.find((c) => c.id === id);
+    if (stray) {
+      cfg.order = stack.map((c) => c.id).filter((x) => x === id || cfg.order.includes(x));
+      regenPatch(root, id, stray.sha, cfg.base);
+      saveCfg(root, cfg);
+      out.lines.push(`  finished an earlier save of "${id}" that was stopped part way (its change was kept; its checks run again now)`);
+    }
+  }
   const existing = cfg.order.includes(id);
   const dirty = isDirty(root);
   if (!existing && !dirty) throw new ApexError(`"${id}" has no changes in the app yet.`, 'make the change, then: modjolt save');

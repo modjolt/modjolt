@@ -1157,7 +1157,7 @@ export async function importCmd(a, out) {
         saveCfg(root, cfg);
         out.lines.push(`  ${had ? 'this copy has no mods yet, so it now builds the way' : 'this copy had no build command; using the one'} "${id}" was made with (a build runs isolated, like the checks): ${JSON.stringify(theirs.build)}`);
       }
-      const differs = ['install', 'build'].filter((k) => typeof theirs[k] === 'string' && theirs[k] !== cfg.commands?.[k]);
+      const differs = ['install', 'build'].filter((k) => typeof theirs[k] === 'string' && !sameSetup(theirs[k], cfg.commands?.[k]));
       if (differs.includes('build')) theirBuild = theirs.build;
       if (differs.length) {
         out.lines.push(`  "${id}" was made on a copy set up differently (shown as information, not run):`);
@@ -1397,6 +1397,11 @@ function askWindow(root, items, fullText) {
   const r = run(dialogCommand(), ['-e', DIALOG, text, file]);
   return r.code === 0 && r.out.trim() === 'approve' ? 'approve' : r.out.trim() === 'timeout' ? 'timeout' : 'refuse';
 }
+
+// Two set-up commands that differ only in where Python is on each machine (-p /usr/bin/python3 there, -p
+// '/Library/Frameworks/…/python3' here) are the same set-up: saying otherwise only worries the person.
+const PY_PATH = /(-p|--python)\s+(?:'[^']*\/python[\d.]*'|"[^"]*\/python[\d.]*"|[^\s'"]*\/python[\d.]*)(?=\s|$)/g;
+export const sameSetup = (a, b) => typeof a === 'string' && typeof b === 'string' && a.replace(PY_PATH, '$1 <python>') === b.replace(PY_PATH, '$1 <python>');
 
 export async function approve(a, out) {
   const root = requireRoot();

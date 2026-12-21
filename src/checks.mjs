@@ -254,6 +254,8 @@ export async function runChecks(root, cfg, ids, { only = null, useCache = true, 
           for (const f of changed) t[f] = now.map.get(f) || 'tracked';
           writeJson(taintFile(root), t);
           res.status = 'fail';
+          // a broken contract, not an answer about the code: never a proof that the mod is needed
+          res.changedApp = true;
           res.reason = `the check changed the app's own files (${changed.slice(0, 5).join(', ')}${changed.length > 5 ? ', …' : ''}); a check must write only to $TMPDIR. Undo those changes (git status shows them) before going on`;
         }
         // no browser for this check here (macOS: macBrowserRefusal; Linux: none to isolate): the check did not run, so it
@@ -496,7 +498,7 @@ export async function proveChecks(root, cfg, mod, parentSha, { skip = [] } = {})
     // without the mod, proves nothing about the mod. It is left with no role, which
     // modState reports as 'incomplete' (never verified), naming it (E56); the next
     // proof run tries it again.
-    if (r.status === 'notrun' || r.status === 'timeout' || r.build) continue;
+    if (r.status === 'notrun' || r.status === 'timeout' || r.build || r.changedApp) continue;
     const kind = r.status === 'pass' ? 'guard' : 'proven';
     mod.proven[r.name] = { kind, def: defHash(c), files: now.files };
     if (mod.notRunHere) delete mod.notRunHere[r.name];
@@ -524,7 +526,7 @@ export async function resultsAt(root, cfg, mod, sha, names) {
     if (isDirty(root)) throw new ApexError('internal: needs a clean tree');
     await atState(root, sha, async () => {
       const ran = await runChecks(root, cfg, [mod.id], { only: torun, useCache: false });
-      for (const r of ran[mod.id]) (r.status === 'pass' ? res.pass : r.status === 'fail' && !r.build ? res.fail : res.unclear).push(r.name);
+      for (const r of ran[mod.id]) (r.status === 'pass' ? res.pass : r.status === 'fail' && !r.build && !r.changedApp ? res.fail : res.unclear).push(r.name);
     });
   }
   return res;

@@ -110,10 +110,15 @@ export async function appTest(a, out) {
   // remembered by an earlier version, before failing lines were trimmed: the same keys as now
   const norm = (k) => k.replace(/\s+/g, ' ').trim();
   if (base?.fails) base.fails = [...new Set(base.fails.map(norm))];
-  const ranBase = !base || base.cmd !== cmd;
+  // what the last install put in place: tests on the untouched version from before a new install are no answer now
+  let installed = '';
+  try { installed = fs.readFileSync(path.join(adir(root), 'installed'), 'utf8').trim(); } catch { /* never installed */ }
+  const reinstalled = !!base && base.cmd === cmd && (base.installed || '') !== installed;
+  const ranBase = !base || base.cmd !== cmd || reinstalled;
   if (ranBase) {
+    if (reinstalled) out.lines.push('  the dependencies changed since the untouched version was last tested: testing it again');
     out.lines.push(`running the app's own tests on the untouched ${cfg.base.ref} first (once per version)…`);
-    base = await atState(root, cfg.base.sha, async () => ({ cmd, ...(await runSuite(root, cmd, 'base', timeoutMs)) }));
+    base = await atState(root, cfg.base.sha, async () => ({ cmd, installed, ...(await runSuite(root, cmd, 'base', timeoutMs)) }));
     if (base.hung || base.timedOut) {
       // nothing to compare against: do not spend the same time again with the mods
       out.lines.push(`? cannot compare: on the untouched ${cfg.base.ref} the app's tests were ${base.hung ? `stopped after ${secs(base.ms)}, having printed nothing for ${IDLE_MS / 1000}s (a hung test)` : `stopped at the time limit (${timeoutMs / 1000}s)`}. Your mods were not involved.`);

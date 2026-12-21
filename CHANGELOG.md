@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+- **Security:** an approval of someone else's mod now binds to its intent and its code each on their own. Before, text could move from `intent.md` into the code without the approval changing. Approvals given with an earlier version are asked for once more.
+- **Security:** a mod whose code names a file in quotes (`diff --git "a/…" "b/…"`) is refused: those paths passed by the checks on where a mod may write. The targets of renames and copies are checked like any other path.
+- **New:** `modjolt --version` says when a newer ModJolt is out, with how to update the plugin (a plugin from this marketplace is not updated by Claude Code on its own). It reads the public release tags at most once a day, waits at most 2 seconds and is silent offline; `MODJOLT_NO_UPDATE_CHECK=1` turns it off. The skill passes the line on.
+- **Fixed:** a check that fails only because it changed the app's own files is no longer counted as proof that the mod is needed.
+- **Fixed:** `modjolt test` tests the untouched version again after an install brought different dependencies, instead of comparing with a result from the old ones (it needed `--fresh`).
+- **Fixed:** a `save` stopped after its commit and before its record (its output closed early) is finished by the next `save`, which said there were no changes.
+- **Fixed:** a Go app with its own `go.work` builds with it when every module the workspace names is inside the app (Kubernetes needed a hand-written build command). A workspace that reaches outside the app is still ignored.
+- **Fixed:** two commands waiting on a lock left by a crashed one can no longer both take it.
+- **Fixed:** `get` with no version no longer takes a version line that stopped long ago as the newest: Metabase gave v1.52 (an enterprise line last tagged in 2025) instead of this month's v0.66. A line whose highest tag is more than half a year older than the most recent release is passed over.
+- **Changed:** `import` no longer says a mod "was made on a copy set up differently" when the only difference is where Python is on each Mac (every first try of the HTTPie mod showed it).
+- **Changed:** under Claude Code, `get` puts the copy in the folder Claude Code was started in, where its shell may work (`/modjolt:try` stopped there before). In a folder that is itself a git repository, or with `MODJOLT_HOME` set, the copy goes to ModJolt's home as before and `get` prints the `/add-dir` line that lets Claude Code in.
+
 ## 0.4.0-rc.7 (2026-12-20)
 
 A first mod in minutes, a result you can see, and an update you notice.

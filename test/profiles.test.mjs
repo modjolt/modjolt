@@ -12,7 +12,7 @@ import path from 'node:path';
 const TMP = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'mj-profiles-'));
 process.env.MODJOLT_UNTRUSTED_HOME = path.join(TMP, 'zones');
 process.env.MODJOLT_STATE_HOME = path.join(TMP, 'state');
-const { splitInstall, riskyDependencyChanges, plantedConfig, installRun, buildRequires, profileEnv, uvLockIntegrity } = await import('../src/project.mjs');
+const { splitInstall, riskyDependencyChanges, plantedConfig, installRun, buildRequires, profileEnv, uvLockIntegrity, goWork } = await import('../src/project.mjs');
 const { sandboxKind } = await import('../src/sandbox.mjs');
 const { modReadme, appLicense, upstreamName } = await import('../src/share.mjs');
 
@@ -257,4 +257,19 @@ test('F-C003: export finds every licence file by its common names (LICENSE-MIT, 
   fs.writeFileSync(path.join(e, 'LICENCE.md'), 'free text');
   assert.deepEqual(appLicense(e), { id: 'GPL-3.0', file: 'COPYING', files: ['COPYING', 'LICENCE.md'] });
   assert.deepEqual(appLicense(fs.mkdtempSync(path.join(os.tmpdir(), 'lic-'))), { id: '', file: '', files: [] });
+});
+
+test("Go: the app's own go.work is used only when every module it names is inside the app", () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'mj-gowork-'));
+  try {
+    fs.writeFileSync(path.join(d, 'go.mod'), 'module example.com/a\n\ngo 1.22\n');
+    assert.equal(goWork(d), 'off');
+    const w = (src) => { fs.writeFileSync(path.join(d, 'go.work'), src); return goWork(d); };
+    assert.equal(w('go 1.22\nuse (\n\t.\n\t./staging/src/k8s.io/api // api\n)\n'), path.join(d, 'go.work'));
+    assert.equal(profileEnv(d).GOWORK, path.join(d, 'go.work'));
+    assert.equal(w('go 1.22\nuse ../outside\n'), 'off');
+    assert.equal(w('go 1.22\nuse (\n\t.\n\t/etc\n)\n'), 'off');
+    assert.equal(w('go 1.22\nuse .\nreplace example.com/x => ../x\n'), 'off');
+    assert.equal(profileEnv(d).GOWORK, 'off');
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
 });

@@ -495,6 +495,26 @@ export function buildRequires(app) {
   return items.every((x) => ok.test(x)) ? items : null;
 }
 
+// The app's own Go workspace (go.work at its root), used only when every module it names lies inside the app:
+// a workspace that reaches outside it would build code that is not the app's. 'off' otherwise, as before.
+export function goWork(app) {
+  const file = path.join(app, 'go.work');
+  let src = '';
+  try { src = fs.readFileSync(file, 'utf8'); } catch { return 'off'; }
+  const dirs = [];
+  const block = src.match(/^\s*use\s*\(([^)]*)\)/m);
+  if (block) dirs.push(...block[1].split('\n').map((l) => l.replace(/\/\/.*$/, '').trim()).filter(Boolean));
+  for (const m of src.matchAll(/^\s*use\s+([^\s(][^\s]*)\s*$/gm)) dirs.push(m[1]);
+  if (!dirs.length || /^\s*replace\b[^\n]*=>\s*\.{0,2}\//m.test(src)) return 'off';
+  const root = path.resolve(app);
+  for (const d of dirs) {
+    const abs = path.resolve(app, d.replace(/^"|"$/g, ''));
+    if (abs !== root && !abs.startsWith(root + path.sep)) return 'off';
+  }
+  return file;
+}
+const shq = (v) => (v === 'off' ? 'off' : `'${String(v).replace(/'/g, `'\\''`)}'`);
+
 const PROFILES = [
   {
     id: 'go', name: 'Go', manifest: 'go.mod', lock: 'go.sum',
@@ -502,9 +522,9 @@ const PROFILES = [
     // the module cache, checked against go.sum and the public checksum database (never switched off);
     // no Go toolchain is downloaded, no workspace file or user setting is read
     // (-modcacherw: the zone holding the module cache can be emptied again; Go makes it read-only otherwise)
-    fetch: () => 'GOENV=off GOWORK=off GOTOOLCHAIN=local GOFLAGS="-mod=readonly -modcacherw" GOPROXY=https://proxy.golang.org,direct GOSUMDB=sum.golang.org GONOSUMDB= GONOSUMCHECK= GOPRIVATE= GONOPROXY= GOINSECURE= go mod download',
-    offline: () => 'GOENV=off GOWORK=off GOTOOLCHAIN=local GOFLAGS="-mod=readonly -modcacherw" GOPROXY=off go mod verify',
-    env: (app) => ({ GOENV: 'off', GOWORK: 'off', GOTOOLCHAIN: 'local', GOPROXY: 'off', GOFLAGS: `${fs.existsSync(path.join(app, 'vendor', 'modules.txt')) ? '-mod=vendor' : '-mod=readonly'} -modcacherw` }),
+    fetch: (root) => `GOENV=off GOWORK=${shq(goWork(root))} GOTOOLCHAIN=local GOFLAGS="-mod=readonly -modcacherw" GOPROXY=https://proxy.golang.org,direct GOSUMDB=sum.golang.org GONOSUMDB= GONOSUMCHECK= GOPRIVATE= GONOPROXY= GOINSECURE= go mod download`,
+    offline: (root) => `GOENV=off GOWORK=${shq(goWork(root))} GOTOOLCHAIN=local GOFLAGS="-mod=readonly -modcacherw" GOPROXY=off go mod verify`,
+    env: (app) => ({ GOENV: 'off', GOWORK: goWork(app), GOTOOLCHAIN: 'local', GOPROXY: 'off', GOFLAGS: `${fs.existsSync(path.join(app, 'vendor', 'modules.txt')) ? '-mod=vendor' : '-mod=readonly'} -modcacherw` }),
     config: /(^|\/)(go\.work|go\.work\.sum|go\.env)$/,
     deps: /(^|\/)(go\.mod|go\.sum)$/,
     risky: goRisky,

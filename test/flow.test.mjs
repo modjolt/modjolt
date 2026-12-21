@@ -85,6 +85,21 @@ function addShout(p) {
   return ok(p.run('save'));
 }
 
+test('save stopped after its commit and before its record: the next save finishes it instead of saying there are no changes', () => {
+  const p = project('save-interrupted');
+  ok(p.run('new', 'shout', 'A --shout flag prints the greeting in capitals.'));
+  fs.writeFileSync(path.join(p.root, '.apex/mods/shout/checks/shout.sh'), 'test "$(sh greet --shout bob)" = "HELLO BOB"\n');
+  ok(p.run('check', 'add', 'shout', 'sh "$APEX_CHECKS/shout.sh"'));
+  fs.writeFileSync(path.join(p.root, 'greet'),
+    '#!/bin/sh\n. ./lib\nif [ "$1" = "--shout" ]; then shift; upper "hello ${1:-world}"; exit; fi\nname=${1:-world}\necho "hello $name"\n');
+  // what save had done when it was stopped: the mod's commit, nothing recorded yet
+  sh(p.root, 'git add -A && git commit -q -m "mod: shout" -m "Apex-Mod: shout"');
+  const r = ok(p.run('save', 'shout'));
+  assert.match(r.out, /finished an earlier save of "shout" that was stopped part way/);
+  assert.match(ok(p.run('status')).out, /shout/);
+  assert.match(sh(p.root, 'git log --format=%s').split('\n').filter((l) => l === 'mod: shout').length === 1 ? 'one' : 'many', /one/);
+});
+
 test('create: checks proven red→green, guard recognised, tree clean, one commit per mod', () => {
   const p = project('create');
   const r = addShout(p);
@@ -651,6 +666,21 @@ test('modjolt test: when no test could start (a browser launch refused, as with 
   // a suite where tests did run still compares as before
   ok(p.run('config', 'test', 'echo "  ✓  1 [chromium] › tests/a.spec.ts:3:1 › opens the chat"; echo "  1 passed"'));
   assert.match(ok(p.run('test')).out, /pass with your mods/);
+});
+
+test('modjolt test: after a new install, the untouched version is tested again (not compared with a result from older dependencies)', () => {
+  const p = project('apptest-reinstall');
+  addShout(p);
+  ok(p.run('config', 'test', 'echo "  ✓  1 works"; echo "  1 passed"'));
+  assert.match(ok(p.run('test')).out, /running the app's own tests on the untouched/);
+  // remembered: the next run does not test the untouched version again
+  assert.doesNotMatch(ok(p.run('test')).out, /running the app's own tests on the untouched/);
+  // what an install leaves behind changes (new dependencies)
+  fs.writeFileSync(path.join(p.root, '.apex', 'installed'), 'a-different-install\n');
+  const r = ok(p.run('test'));
+  assert.match(r.out, /dependencies changed since the untouched version was last tested/);
+  assert.match(r.out, /running the app's own tests on the untouched/);
+  assert.doesNotMatch(ok(p.run('test')).out, /running the app's own tests on the untouched/);
 });
 
 test('modjolt test killed while the copy is at the untouched version: the next command puts it back, and stock results are never reported as the mods\' (E52)', { timeout: 120000 }, async () => {
