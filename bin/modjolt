@@ -13,6 +13,8 @@ min=${min:-20}
 have=$(node --version 2>/dev/null) || have=""
 major=$(printf '%s' "$have" | sed -n 's/^v\([0-9][0-9]*\)\..*/\1/p')
 if [ -z "$major" ] || [ "$major" -lt "$min" ]; then
+  # the session-start hook says nothing rather than an error at every start
+  [ "${1:-}" = updates ] && [ "${2:-}" = --hook ] && exit 0
   case $(uname -s 2>/dev/null) in
     Darwin) how="brew install node" ;;
     *) how="install your distribution's nodejs package, or Node.js from https://nodejs.org" ;;

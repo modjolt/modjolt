@@ -26,6 +26,7 @@
     ".claude-plugin",
     "skills",
     "commands",
+    "hooks",
     "bin",
     "src",
     "skill",

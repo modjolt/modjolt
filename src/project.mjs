@@ -64,7 +64,29 @@ export function requireRoot() {
 }
 
 export const loadCfg = (root) => readJson(path.join(adir(root), 'apex.json'));
-export const saveCfg = (root, cfg) => writeJson(path.join(adir(root), 'apex.json'), cfg);
+export const saveCfg = (root, cfg) => { writeJson(path.join(adir(root), 'apex.json'), cfg); rememberCopy(root); };
+
+// Every app copy ModJolt keeps, wherever it is (a copy made inside the folder Claude Code was started in is not
+// under the ModJolt home), so `modjolt updates` and the session-start note can find each one.
+const copiesFile = () => path.join(apexHome(), '.copies.json');
+export function rememberCopy(root) {
+  try {
+    const f = copiesFile();
+    const known = readJson(f, { copies: [] });
+    const abs = path.resolve(root);
+    if (known.copies.includes(abs)) return;
+    known.copies.push(abs);
+    fs.mkdirSync(path.dirname(f), { recursive: true });
+    writeJson(f, known);
+  } catch { /* a read-only home: nothing remembered */ }
+}
+/** Copies that still exist: those remembered, and any copy directly inside the ModJolt home. */
+export function knownCopies() {
+  const known = readJson(copiesFile(), { copies: [] }).copies;
+  let inHome = [];
+  try { inHome = fs.readdirSync(apexHome()).map((d) => path.join(apexHome(), d)); } catch { /* no home yet */ }
+  return [...new Set([...known, ...inHome])].filter((d) => fs.existsSync(path.join(d, '.apex', 'apex.json')));
+}
 
 export function checkId(id) {
   if (!id || !ID_RE.test(id)) {

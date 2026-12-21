@@ -1,0 +1,13 @@
+{
+  "description": "At session start, say once when an app the user has modded has a new release (read from earlier checks, never waits on the network). MODJOLT_NO_UPDATE_CHECK=1 turns it off.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup",
+        "hooks": [
+          { "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/modjolt\" updates --hook", "timeout": 10 }
+        ]
+      }
+    ]
+  }
+}

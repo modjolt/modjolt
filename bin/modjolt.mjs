@@ -13,11 +13,12 @@ import { use, refreshUse, upgradeLauncher } from '../src/use.mjs';
 import { find } from '../src/find.mjs';
 import { publish, approvePublish } from '../src/publish.mjs';
 import { vm } from '../src/vm.mjs';
+import { updates, hook as updatesHook, refresh as updatesRefresh } from '../src/updates.mjs';
 
 const COMMANDS = {
   get: c.get, init: c.init, new: c.newMod, edit: c.edit, discard: c.discard, check: c.check, save: c.save,
   remove: c.remove, update: c.update, continue: c.cont, abort: c.abort, undo: c.rollback, rollback: c.rollback,
-  history: c.history, evidence: c.evidence, status: c.status, doctor: c.doctor, show: c.show, diff: c.diff, card: c.card, config: c.config, install: c.install,
+  history: c.history, evidence: c.evidence, status: c.status, updates, doctor: c.doctor, show: c.show, diff: c.diff, card: c.card, config: c.config, install: c.install,
   export: exportCmd, import: importCmd, approve: (a, out) => (a.publish !== undefined ? approvePublish(a, out) : approve(a, out)), setup, guide, test: appTest, use, find, publish, vm,
 };
 
@@ -37,6 +38,7 @@ const HELP = `modjolt — the features you want in open-source apps you use, mad
   modjolt continue | abort                    after an update/import/remove stopped for a fix
   modjolt undo | history | rollback <n>       go back
   modjolt status | show <mod>                 what is installed and whether it is verified
+  modjolt updates                            every modded app copy, and which have a new release
   modjolt diff [<mod> | <from> <to>] [-- <files>]   the change, read-only (unsaved work; a mod; or two commits)
   modjolt card [mod]                          the result card: what the mod does, its proof, and what happens on update
   modjolt use [--link [folder] | --overlay [--preview] | --note "…" | --off]   make this copy the app the user really runs
@@ -60,7 +62,7 @@ const HELP = `modjolt — the features you want in open-source apps you use, mad
 Agents: read "modjolt guide" once before the first command. Every command ends with a NEXT: line. Add --json for machine output.`;
 
 const VALUE_FLAGS = new Set(['dir', 'ref', 'on', 'mod', 'reason', 'timeout', 'to', 'note', 'as', 'author', 'url', 'app', 'title', 'repo', 'confirm', 'publish', 'into', 'format', 'match', 'for', 'own-license', 'alt', 'readme-file']);
-const FLAGS = new Set([...VALUE_FLAGS, 'json', 'net', 'all', 'tar', 'accept', 'fresh', 'remote', 'help', 'h', 'keep-install', 'link', 'overlay', 'pin', 'off', 'replace', 'preview', 'private', 'license-checked', 'executable', 'file', 'no-footer', 'transcript']);
+const FLAGS = new Set([...VALUE_FLAGS, 'json', 'net', 'all', 'tar', 'accept', 'fresh', 'remote', 'help', 'h', 'keep-install', 'link', 'overlay', 'pin', 'off', 'replace', 'preview', 'private', 'license-checked', 'executable', 'file', 'no-footer', 'transcript', 'hook', 'refresh']);
 
 function parse(argv) {
   const a = { _: [] };
@@ -80,6 +82,12 @@ const [name, ...rest] = process.argv.slice(2);
 const args = parse(rest);
 const out = { lines: [], next: null, code: 0 };
 const t0 = Date.now();
+
+// the plugin's session-start hook and its background check: quiet, quick, never an error
+if (name === 'updates' && (args.hook || args.refresh)) {
+  try { if (args.hook) updatesHook(); else updatesRefresh(); } catch { /* nothing to say */ }
+  process.exit(0);
+}
 
 if (!name || name === 'help' || name === '--help' || name === '-h' || args.help || args.h) {
   console.log(HELP);
@@ -101,7 +109,7 @@ if (name === 'undo') args._ = ['1'];
 const fn = COMMANDS[name];
 // One command at a time per project: two at once (agents like to run things in
 // parallel) would overwrite each other's records.
-const READ_ONLY = new Set(['doctor', 'status', 'show', 'card', 'history', 'guide', 'setup', 'get', 'find', 'vm']);
+const READ_ONLY = new Set(['doctor', 'updates', 'status', 'show', 'card', 'history', 'guide', 'setup', 'get', 'find', 'vm']);
 let lockDir = null;
 async function takeLock() {
   const root0 = findRoot();

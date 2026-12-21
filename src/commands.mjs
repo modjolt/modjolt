@@ -98,7 +98,7 @@ export const releases = (root, n = 6, ref = '') => {
  * A newer stable release of the app, or null: read from the app's public tags (git ls-remote, nothing is
  * downloaded or sent but the request itself), at most once a day per copy. MODJOLT_NO_UPDATE_CHECK=1 turns it off.
  */
-export function newerRelease(root, cfg) {
+export function newerRelease(root, cfg, { offline = false } = {}) {
   if (process.env.MODJOLT_NO_UPDATE_CHECK === '1') return null;
   const prefix = tagPrefix(cfg.base?.ref || '');
   if (prefix === null) return null;
@@ -106,6 +106,8 @@ export function newerRelease(root, cfg) {
   if (!/^https:\/\//.test(url) && process.env.MODJOLT_UPDATE_CHECK_ANY !== '1') return null;
   const file = path.join(adir(root), 'tmp', 'upstream-check.json');
   let seen = readJson(file, null);
+  // offline: only what an earlier check found (a hook at session start never waits on the network)
+  if (offline) return seen && seen.url === url && seen.prefix === prefix && seen.latest && newestFirst(seen.latest, cfg.base.ref) < 0 ? seen.latest : null;
   if (!seen || seen.url !== url || seen.prefix !== prefix || Date.now() - (seen.at || 0) > 24 * 3600 * 1000) {
     const r = run('git', ['ls-remote', '--tags', '--refs', url], { timeout: 8000, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } });
     if (r.code !== 0) return null;
