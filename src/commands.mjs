@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import { BRAND } from './brand.mjs';
+import { DEPENDENCY_FILE } from './languages.mjs';
 import { approvalOf } from './trust.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -673,7 +674,7 @@ export async function save(a, out) {
       out.next = `modjolt save ${other}   (then tell the user)`;
     }
   }
-  const deps = (mod.files || []).filter((f) => DEP_FILE.test(f));
+  const deps = (mod.files || []).filter((f) => DEPENDENCY_FILE.test(f));
   if (deps.length) {
     out.lines.push(`  note: this mod changes dependency files (${deps.join(', ')}). Anyone who imports it will have to approve it by hand.`);
     out.lines.push(`  If the user's request did not need that: modjolt edit ${id}, then git checkout ${cfg.base.sha.slice(0, 10)} -- ${deps.join(' ')}, then modjolt save.`);
@@ -684,8 +685,6 @@ export async function save(a, out) {
   out.lines.push(inUse ? `  ${inUse.line}` : `  This is ${st.state === 'verified' ? 'verified' : 'saved'} in the copy above; the app the user runs day to day is not changed until that copy is put in use: modjolt use`);
   if (!out.next) out.next = inUse && !inUse.stale ? 'tell the user it is done and verified, and how to run it; they can ask for the next change' : (cfg.overlay ? 'modjolt use --overlay --preview   (every file and line it would change in the user\'s own configuration; show it and ask them first), then modjolt use --overlay, then tell the user it is done and verified' : 'modjolt use   (make this copy the app the user really runs), then tell the user it is done and verified');
 }
-
-const DEP_FILE = /(^|\/)(package-lock\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb?|poetry\.lock|uv\.lock|Pipfile\.lock|go\.sum|Cargo\.lock|Gemfile\.lock|composer\.lock)$/;
 
 // ---- the stack -------------------------------------------------------------------
 

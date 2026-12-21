@@ -8,6 +8,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { DEPENDENCY_FILE_NAME } from './languages.mjs';
 import { OUTPUT_NAMES, protectedRel, readableRoots } from './sandbox.mjs';
 
 const DENIED = /\b(EPERM|EACCES|EROFS)\b|operation not permitted|read-only file system|permission denied/i;
@@ -67,7 +68,7 @@ export function whyBlocked(p, { root, cwd = root, zone = null, build = false, in
   if (name === 'package.json' && build && inOut) {
     return { rule: 'dependency files', why: `a build may write a package.json only inside a build-output folder (one of ${OUTPUT_NAMES.slice(0, 6).join(', ')}, … that git ignores, that holds no tracked file and that no workspace pattern of the app names); ${segs.slice(0, segs.findIndex((s) => OUTPUT_NAMES.includes(s)) + 1).join('/')} is not one here`, fix: 'make git ignore that folder (add it to .gitignore), or build into $MODJOLT_BUILD' };
   }
-  if (/^(package\.json|package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb?|go\.(mod|sum)|cargo\.(toml|lock)|pyproject\.toml|uv\.lock)$/.test(name)) return { rule: 'dependency files', why: 'the app\'s dependency files decide what the next install fetches: only install steps write them (a build may write a package.json only inside a build-output folder git ignores)' };
+  if (DEPENDENCY_FILE_NAME.test(name)) return { rule: 'dependency files', why: 'the app\'s dependency files decide what the next install fetches: only install steps write them (a build may write a package.json only inside a build-output folder git ignores)' };
   return { rule: 'protected names', why: 'agent instructions, editor and CI folders, git hooks and package-manager configuration are never written by an isolated step, at any depth, build-output folders included (an AI agent or a later install would read them as instructions)' };
 }
 
