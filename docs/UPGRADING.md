@@ -1,6 +1,14 @@
 # Upgrading, rolling back and uninstalling
 
 
+## From 0.4.0-rc.7 to 0.4.0-rc.8
+
+- **Update the plugin:** in a terminal, `claude plugin marketplace update modjolt && claude plugin update modjolt@modjolt`, then restart Claude Code. Your app copies and mods are not touched.
+- **New:** when Claude Code starts, the plugin checks in the background whether an app you modded has a new release, and Claude says so once (`modjolt updates` lists them). `MODJOLT_NO_UPDATE_CHECK=1` turns it off.
+- **New:** `modjolt run -- <arguments>` starts your modded copy once, to show a feature live.
+- **New:** `modjolt diff` shows a change without git (Claude Code refuses git in an app copy).
+- **Changed:** an update that conflicts names the files and leaves them for Claude to repair; `modjolt status` says first when an update is stopped part way.
+
 ## From 0.4.0-rc.6 to 0.4.0-rc.7
 
 - **Update the plugin:** Claude Code does not update plugins from this marketplace on its own. In a terminal: `claude plugin marketplace update modjolt && claude plugin update modjolt@modjolt`, then restart Claude Code (or in Claude Code: `/plugin`, Marketplaces, update `modjolt`, then update the plugin). `modjolt --version` says when a newer release is out. Your app copies and mods are not touched.

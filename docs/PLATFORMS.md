@@ -8,7 +8,7 @@ In these runs the person's approval of the imported mod was not given (only a pe
 **builds only**: install, build and checks work; a later step is known not to.
 **not supported**: refused (fails closed, nothing runs) or never tried.
 
-## Support matrix (current release 0.4.0-rc.7)
+## Support matrix (current release 0.4.0-rc.8)
 
 The system rows below were last measured end to end with 0.4.0-rc.2; nothing since has changed what a system needs (rc.5 changed how mods are exported and published; rc.6 no longer stops an import because of a check this machine cannot run; rc.7 added `/modjolt:try`, `modjolt card`, approval in a window and one-folder import, none of which changes what a system needs). Since then: rc.3 added the opt-in Linux VM on a Mac (its row's browser column), and rc.4 added a compiler to that VM's base image and installs from a lock file in a subfolder. Per-mod results, including the Linux VM on a Mac, are in the [catalog](CATALOG.md).
 

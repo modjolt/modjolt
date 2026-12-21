@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.4.0-rc.8 (2026-12-21)
+
+Your mods keep up with the app: Claude hears when a modded app has a new release, updates it, repairs conflicts, and shows the result live.
+
 - **Security:** an approval of someone else's mod now binds to its intent and its code each on their own. Before, text could move from `intent.md` into the code without the approval changing. Approvals given with an earlier version are asked for once more.
 - **Security:** a mod whose code names a file in quotes (`diff --git "a/…" "b/…"`) is refused: those paths passed by the checks on where a mod may write. The targets of renames and copies are checked like any other path.
 - **New:** `modjolt --version` says when a newer ModJolt is out, with the two terminal commands that update the plugin (also in the README and UPGRADING) (a plugin from this marketplace is not updated by Claude Code on its own). It reads the public release tags at most once a day, waits at most 2 seconds and is silent offline; `MODJOLT_NO_UPDATE_CHECK=1` turns it off. The skill passes the line on.

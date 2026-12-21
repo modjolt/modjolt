@@ -1,7 +1,7 @@
 {
   "name": "modjolt",
   "displayName": "ModJolt",
-  "version": "0.4.0-rc.7",
+  "version": "0.4.0-rc.8",
   "description": "Describe a feature you want in an open-source app; ModJolt makes it a tested mod that installs on top of the app and keeps working when the app updates. Nothing in a mod runs until you approve it.",
   "author": {
     "name": "Amit Spitzer",
