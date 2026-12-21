@@ -260,7 +260,7 @@ export async function runChecks(root, cfg, ids, { only = null, useCache = true, 
           res.status = 'fail';
           // a broken contract, not an answer about the code: never a proof that the mod is needed
           res.changedApp = true;
-          res.reason = `the check changed the app's own files (${changed.slice(0, 5).join(', ')}${changed.length > 5 ? ', …' : ''}); a check must write only to $TMPDIR. Undo those changes (git status shows them) before going on`;
+          res.reason = `the check changed the app's own files (${changed.slice(0, 5).join(', ')}${changed.length > 5 ? ', …' : ''}); a check must write only to $TMPDIR. Undo those changes (modjolt diff shows them) before going on`;
         }
         // no browser for this check here (macOS: macBrowserRefusal; Linux: none to isolate): the check did not run, so it
         // is no answer about the code (never a proof, never remembered as a failure)

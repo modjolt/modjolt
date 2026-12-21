@@ -113,6 +113,21 @@ test('a check the sandbox refused a write is not "failing as expected": it says 
   assert.match(p.run('check', 'remove', 'nope').out, /has no check called "nope"/);
 });
 
+test('modjolt diff: unsaved work, a mod, two commits; read-only and never an option for git', () => {
+  const p = project('diff');
+  addShout(p);
+  assert.match(ok(p.run('diff')).out, /nothing changed since the last save/);
+  assert.match(ok(p.run('diff', 'shout')).out, /mod: shout[\s\S]*greet[\s\S]*--shout/);
+  fs.appendFileSync(path.join(p.root, 'lib'), '# note\n');
+  const now = ok(p.run('diff')).out;
+  assert.match(now, /changed now \(not saved yet\):\n M lib/);
+  assert.match(now, /\+# note/);
+  assert.match(p.run('diff', 'nope').out, /is not a mod here/);
+  assert.match(p.run('diff', '-p').out, /Not a commit, mod or file/);
+  sh(p.root, 'git checkout -q lib');
+  assert.equal(sh(p.root, 'git status --porcelain'), '', 'diff writes nothing');
+});
+
 test('create: checks proven red→green, guard recognised, tree clean, one commit per mod', () => {
   const p = project('create');
   const r = addShout(p);

@@ -135,7 +135,7 @@ function repairBrief(root, op, id, headline) {
     if (stat) {
       lines.push('  what upstream changed in the files it touches:');
       lines.push(...stat.split('\n').slice(-8).map((l) => `    ${l}`));
-      lines.push(`  see it: git diff ${op.prev.base.sha.slice(0, 10)} ${op.base.sha.slice(0, 10)} -- ${mod.files.slice(0, 6).join(' ')}`);
+      lines.push(`  see it: modjolt diff ${op.prev.base.sha.slice(0, 10)} ${op.base.sha.slice(0, 10)} -- ${mod.files.slice(0, 6).join(' ')}`);
     }
   }
   return lines;
@@ -357,7 +357,7 @@ async function finishOp(root, cfg, op, results, out) {
       const files = loadMod(root, id).files || [];
       if (!files.length) continue;
       const changed = git(root, ['diff', '--name-only', op.prev.base.sha, op.base.sha, '--', ...files], { ok: true }).out.split('\n').filter(Boolean);
-      if (changed.length) out.lines.push(`  "${id}" carried over, and upstream also changed ${changed.length} file(s) it touches: ${changed.slice(0, 5).join(', ')} — review: git diff ${op.prev.base.sha.slice(0, 10)} ${op.base.sha.slice(0, 10)} -- ${changed.slice(0, 5).join(' ')}`);
+      if (changed.length) out.lines.push(`  "${id}" carried over, and upstream also changed ${changed.length} file(s) it touches: ${changed.slice(0, 5).join(', ')} — review: modjolt diff ${op.prev.base.sha.slice(0, 10)} ${op.base.sha.slice(0, 10)} -- ${changed.slice(0, 5).join(' ')}`);
     }
   }
   out.lines.push(`✓ ${op.type} finished in ${secs(Date.now() - op.t0)}: ${op.order.length} mod(s) in place, ${n} check(s) green${op.vm ? ` here, ${Object.values(op.vmSkip || {}).flat().length} in the Linux VM` : ''}${op.notRun ? `, ${Object.values(op.notRun).flat().length} not run on ${HERE}` : ''}.`);

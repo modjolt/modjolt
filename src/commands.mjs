@@ -620,7 +620,7 @@ export async function save(a, out) {
   // what a check wrote into the app is never saved into a mod (it would be installed and run as the user)
   const leftovers = checkLeftovers(root);
   if (leftovers.length) {
-    throw new ApexError(`A check changed these files of the app, and they are still as it left them: ${leftovers.slice(0, 8).join(', ')}. They are not part of any mod.`, `look at them (git status, git diff), undo them (git checkout -- <file> / delete the new files), then: modjolt save`, 2);
+    throw new ApexError(`A check changed these files of the app, and they are still as it left them: ${leftovers.slice(0, 8).join(', ')}. They are not part of any mod.`, `look at them (modjolt diff), undo them (git checkout -- <file> / delete the new files), then: modjolt save`, 2);
   }
   // 1. green: this mod's checks, then everyone else's, on the tree as it is now
   const order = existing ? cfg.order : [...cfg.order, id];
@@ -775,8 +775,11 @@ export async function update(a, out) {
     out.lines.push(`Already on ${cfg.base.ref}; nothing newer upstream.`);
     return;
   }
-  const n = git(root, ['rev-list', '--count', `${cfg.base.sha}..${target.sha}`], { ok: true }).out.trim();
-  out.lines.push(`updating ${cfg.base.ref} → ${target.ref} (${n} upstream commits), carrying ${cfg.order.length} mod(s)…`);
+  const n = Number(git(root, ['rev-list', '--count', `${cfg.base.sha}..${target.sha}`], { ok: true }).out.trim()) || 0;
+  const back = Number(git(root, ['rev-list', '--count', `${target.sha}..${cfg.base.sha}`], { ok: true }).out.trim()) || 0;
+  // moving to an earlier release (rolling back) has no new upstream commits: say what it is instead of "0 commits"
+  const how = !n && back ? `an earlier release, ${back} upstream commit${back === 1 ? '' : 's'} back` : `${n} upstream commit${n === 1 ? '' : 's'}`;
+  out.lines.push(`updating ${cfg.base.ref} → ${target.ref} (${how}), carrying ${cfg.order.length} mod(s)…`);
   // code can be rolled back, stored data cannot: say so before a release that changes how data is stored
   const data = git(root, ['diff', '--name-only', cfg.base.sha, target.sha], { ok: true }).out.split('\n')
     .filter((f) => /(^|\/)(migrations?|alembic|db\/migrate|schema)(\/|\.)|\.sql$|(^|\/)schema\.(prisma|rb|graphql)$/i.test(f));
@@ -918,6 +921,44 @@ export async function status(a, out) {
   }
   if (!sandboxKind()) out.lines.push(`  note: no sandbox on this machine${noSandboxWhy()}; someone else's mods are refused here (modjolt doctor)`);
   out.json = { app: cfg.app, base: cfg.base, newerRelease: newer, mods: json, open: cfg.open, op: op ? { type: op.type, phase: op.phase } : null, offLive: off || null };
+}
+
+/**
+ * modjolt diff                         what is changed in the app right now (not yet saved)
+ * modjolt diff <mod>                   the change a mod makes
+ * modjolt diff <from> <to> [-- files]  between two commits (as update's review lines print)
+ * Read-only. An agent's own tool may refuse to run git in a copy it does not know (Claude Code does); ModJolt runs it
+ * here with external diff programs and text conversion off, so nothing in the app's settings runs.
+ */
+export async function diff(a, out) {
+  const root = requireRoot();
+  const cfg = loadCfg(root);
+  const dash = a._.indexOf('--');
+  const refs = (dash === -1 ? a._ : a._.slice(0, dash));
+  const files = dash === -1 ? [] : a._.slice(dash + 1);
+  for (const x of [...refs, ...files]) if (typeof x !== 'string' || x.startsWith('-')) throw new ApexError(`Not a commit, mod or file: ${JSON.stringify(x)}`, 'modjolt diff [<mod> | <from> <to>] [-- <files>]');
+  const safe = ['-c', 'core.pager=cat', '-c', 'diff.external=', '--no-pager'];
+  let args;
+  if (!refs.length) {
+    const st = run('git', [...safe, 'status', '--short', '--untracked-files=all', '--', ...files.length ? files : ['.', ':!.apex']], { cwd: root });
+    out.lines.push(st.out.trim() ? `changed now (not saved yet):\n${st.out.trimEnd()}` : 'nothing changed since the last save');
+    args = ['diff', 'HEAD'];
+  } else if (refs.length === 1 && cfg.order.includes(refs[0])) {
+    const c = stackCommits(root, cfg.base.sha).find((x) => x.id === refs[0]);
+    if (!c) throw new ApexError(`No commit for "${refs[0]}" here.`, 'modjolt status');
+    args = ['show', '--format=%s%n', c.sha];
+  } else if (refs.length === 2) {
+    for (const r of refs) if (git(root, ['rev-parse', '-q', '--verify', `${r}^{commit}`], { ok: true }).code !== 0) throw new ApexError(`Not a commit here: ${r}`, 'modjolt diff <from> <to> -- <files>');
+    args = ['diff', refs[0], refs[1]];
+  } else {
+    throw new ApexError(`"${refs[0]}" is not a mod here, and a comparison needs two commits.`, `modjolt diff   |   modjolt diff <mod> (mods: ${cfg.order.join(', ') || 'none'})   |   modjolt diff <from> <to> -- <files>`);
+  }
+  const r = run('git', [...safe, ...args, '--no-ext-diff', '--no-textconv', '--stat', '--patch', '--', ...files.length ? files : ['.', ':!.apex']], { cwd: root });
+  if (r.code !== 0) throw new ApexError(`git could not show it: ${r.err.trim().split('\n').pop()}`, 'modjolt status');
+  const lines = r.out.trimEnd().split('\n');
+  const MAX = 600;
+  out.lines.push(...lines.slice(0, MAX));
+  if (lines.length > MAX) out.lines.push(`… ${lines.length - MAX} more lines: name the files after --`);
 }
 
 export async function show(a, out) {
