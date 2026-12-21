@@ -295,6 +295,27 @@ test('mods on mods: dependents protect their base; edit of a lower mod; remove; 
   assert.equal(sh(p.root, 'sh greet --whisper BOB').trim(), 'hello bob');
 });
 
+test('modjolt run: starts the copy with its mods once, arguments and exit code untouched; refused while an update is stopped', () => {
+  const p = project('run');
+  addShout(p);
+  ok(p.run('config', 'run', `sh ${p.root}/greet`));
+  let r = p.run('run', '--shout', 'bob');
+  assert.equal(r.code, 0, r.out);
+  assert.equal(r.out.trim(), 'HELLO BOB', 'only the app\'s own output: no NEXT line, --shout not taken as a modjolt option');
+  r = p.run('run', '--', 'ann');
+  assert.equal(r.out.trim(), 'hello ann');
+  ok(p.run('config', 'run', 'sh -c "exit 7"'));
+  assert.equal(p.run('run').code, 7, 'the app\'s exit code');
+  ok(p.run('config', 'run', `sh ${p.root}/greet`));
+  // an update stopped at a conflict is not a finished state
+  assert.equal(p.run('update').code, 2);
+  r = p.run('run', '--shout', 'bob');
+  assert.notEqual(r.code, 0);
+  assert.match(r.out, /An update is stopped part way/);
+  ok(p.run('abort'));
+  assert.equal(p.run('run', '--shout', 'bob').out.trim(), 'HELLO BOB');
+});
+
 test('update: clean carry costs no agent work; conflict stops, continue finishes, abort restores', () => {
   const p = project('update');
   addShout(p);
@@ -389,6 +410,11 @@ test('share: export a mod built on another; import pulls the base first; pack re
   assert.match(r.out, /built on "shout": fetching that first/);
   assert.match(ok(b.run('status')).out, /shout\s+VERIFIED[\s\S]*whisper\s+VERIFIED/);
   assert.equal(sh(b.root, 'sh greet --whisper BOB').trim(), 'hello bob');
+  // someone else's code ran in this copy: modjolt run does not start it directly (use --link runs a sealed copy)
+  ok(b.run('config', 'run', `sh ${b.root}/greet`));
+  const rr = b.run('run', '--whisper', 'BOB');
+  assert.notEqual(rr.code, 0);
+  assert.match(rr.out, /Someone else's code has run in this copy[\s\S]*modjolt use --link/);
 
   const c = project('fresh');
   ok(importApproved(c.run, c.home, c.root, 'import', path.join(shared, 'pack')));

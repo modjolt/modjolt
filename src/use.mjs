@@ -5,6 +5,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { spawn } from 'node:child_process';
 import { ApexError, run, shell } from './util.mjs';
 import { loadCfg, loadMod, requireRoot, saveCfg, treeSha, isDirty, pythonScripts } from './project.mjs';
 import { approveStep, isApproved, modState, notRunLines, overlayPlansWaiting } from './checks.mjs';
@@ -367,4 +368,41 @@ async function useOverlay(root, cfg, a, out) {
   out.lines.push(`  What it replaced is kept in ModJolt's own state; undo takes ModJolt's change out again (the user's own later edits are kept): modjolt use --off`);
   out.lines.push('  A running app or session still has its old configuration until it reloads it (for Hyprland: hyprctl reload, or log in again).');
   out.next = 'tell the user what was installed and how to undo it; ask them to reload the app (or log in again) to see it';
+}
+
+/**
+ * modjolt run [--] <args>: start this copy, as it is now with its mods, once, with these arguments: the way to show the
+ * feature live (one modjolt command a person can allow once, instead of a new path to approve every time). The app's
+ * own output, input and exit code pass straight through; ModJolt adds nothing to them. Builds first if the code changed.
+ * Never someone else's unapproved code, and never a copy someone else's code ran in (that is started through the
+ * sealed copy of `modjolt use --link`).
+ */
+export async function runApp(argv) {
+  const root = requireRoot();
+  const cfg = loadCfg(root);
+  if (loadOp(root)) throw new ApexError('An update is stopped part way: this copy is not a finished state.', 'modjolt continue (after the repair) or modjolt abort, then run it again');
+  if (fs.existsSync(path.join(root, '.git', 'apex.lock'))) throw new ApexError('Another modjolt command is working in this copy right now.', 'wait for it to finish, then run this again');
+  const waiting = unapprovedImports(root, cfg);
+  if (waiting.length) throw approvalNeeded(root, waiting);
+  if (taintedProject(root)) throw new ApexError("Someone else's code has run in this copy, so ModJolt does not start it directly.", 'modjolt use --link   (it runs a sealed copy), then start that command');
+  if (!cfg.commands?.run) {
+    const progs = [...venvPrograms(root, cfg).slice(0, 1), ...builtPrograms(root, cfg)];
+    const pick = progs.length === 1 || (progs[0] && path.basename(progs[0]).toLowerCase() === appName(cfg, root).toLowerCase()) ? progs[0] : null;
+    if (!pick) throw new ApexError('How this copy is started is not recorded yet.', 'modjolt config run "<command that starts this copy, with full paths>"   then: modjolt run -- <arguments>');
+    cfg.commands = { ...(cfg.commands || {}), run: pick };
+    saveCfg(root, cfg);
+    process.stderr.write(`modjolt: starting this copy means running ${pick}   (recorded; change with: modjolt config run "<command>")\n`);
+  }
+  const { buildCurrent } = await import('./checks.mjs');
+  const b = await buildCurrent(root, cfg);
+  if (b && !b.ok) throw new ApexError('The build failed, so there is nothing current to start (see .apex/logs/build.log).', 'modjolt check   (it builds and shows why)');
+  if (cfg.commands.build && isDirty(root)) process.stderr.write('modjolt: there are unsaved changes; the program built from the last saved state is started\n');
+  const args = argv[0] === '--' ? argv.slice(1) : argv;
+  const cmd = [expandVars(cfg.commands.run, root), ...args.map(shq)].join(' ');
+  const r = await new Promise((resolve) => {
+    const p = spawn(shell(), ['-c', cmd], { stdio: 'inherit', cwd: process.cwd(), env: { ...process.env, MODJOLT_ROOT: root } });
+    p.on('exit', (code, sig) => resolve(code ?? (sig ? 128 : 1)));
+    p.on('error', () => resolve(127));
+  });
+  return r;
 }

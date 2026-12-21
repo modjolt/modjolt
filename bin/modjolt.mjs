@@ -9,7 +9,7 @@ import * as c from '../src/commands.mjs';
 import { exportCmd, importCmd, approve } from '../src/share.mjs';
 import { setup, guide } from '../src/agents.mjs';
 import { appTest } from '../src/apptest.mjs';
-import { use, refreshUse, upgradeLauncher } from '../src/use.mjs';
+import { use, refreshUse, upgradeLauncher, runApp } from '../src/use.mjs';
 import { find } from '../src/find.mjs';
 import { publish, approvePublish } from '../src/publish.mjs';
 import { vm } from '../src/vm.mjs';
@@ -39,6 +39,7 @@ const HELP = `modjolt — the features you want in open-source apps you use, mad
   modjolt undo | history | rollback <n>       go back
   modjolt status | show <mod>                 what is installed and whether it is verified
   modjolt updates                            every modded app copy, and which have a new release
+  modjolt run [--] <arguments>               start this copy once, with its mods, to see a feature live
   modjolt diff [<mod> | <from> <to>] [-- <files>]   the change, read-only (unsaved work; a mod; or two commits)
   modjolt card [mod]                          the result card: what the mod does, its proof, and what happens on update
   modjolt use [--link [folder] | --overlay [--preview] | --note "…" | --off]   make this copy the app the user really runs
@@ -83,6 +84,13 @@ const args = parse(rest);
 const out = { lines: [], next: null, code: 0 };
 const t0 = Date.now();
 
+// modjolt run [--] <args>: the app itself, its arguments untouched (not parsed as modjolt options), its output and exit code as they are
+if (name === 'run') {
+  try { process.exit(await runApp(process.argv.slice(3))); } catch (e) {
+    console.error(e instanceof ApexError ? `✗ ${e.message}${e.next ? `\nNEXT: ${e.next}` : ''}` : `internal error: ${e.stack || e.message}`);
+    process.exit(e instanceof ApexError ? (e.exitCode || 1) : 70);
+  }
+}
 // the plugin's session-start hook and its background check: quiet, quick, never an error
 if (name === 'updates' && (args.hook || args.refresh)) {
   try { if (args.hook) updatesHook(); else updatesRefresh(); } catch { /* nothing to say */ }
