@@ -1,5 +1,6 @@
 import { spawnSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 
@@ -237,3 +238,11 @@ export const printable = (t) => String(t).replace(/\x1b/g, '\\e')
   .replace(/[\x00-\x08\x0b-\x1f\x7f\x80-\x9f]/g, (c) => `\\x${c.charCodeAt(0).toString(16).padStart(2, '0')}`)
   // invisible and direction-changing characters (bidi overrides, zero-width, line separators): shown as codes
   .replace(/[\p{Cf}\u2028\u2029]/gu, (c) => `\\u{${c.codePointAt(0).toString(16)}}`);
+
+/** A new folder in the system temp folder that is removed when this process ends, however it ends (an error part
+ *  way through an export used to leave its staging folder behind on every run). */
+export function tempDir(prefix) {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  process.once('exit', () => { try { fs.rmSync(d, { recursive: true, force: true }); } catch { /* the system clears it */ } });
+  return d;
+}

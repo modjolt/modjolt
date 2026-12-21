@@ -46,7 +46,7 @@
     "node": ">=20"
   },
   "scripts": {
-    "test": "node --test --test-timeout=1200000 test/*.test.mjs",
+    "test": "node --import ./test/tmp-cleanup.mjs --test --test-timeout=1200000 test/*.test.mjs",
     "release": "sh scripts/release.sh"
   },
   "license": "Apache-2.0"

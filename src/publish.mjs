@@ -19,7 +19,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
-import { ApexError, git, listFiles, printable, readJson, run, sha256, writeJson } from './util.mjs';
+import { ApexError, git, listFiles, printable, readJson, run, sha256, writeJson, tempDir } from './util.mjs';
 import { agentContext, markPublishApprovalUsed, publishApproval, recordPublishApproval, SIMULATION } from './trust.mjs';
 import { adir, checkId, loadCfg, requireRoot } from './project.mjs';
 import { requireNoOp } from './stack.mjs';
@@ -499,7 +499,7 @@ export async function publish(a, out) {
 
   // 5. what a stranger gets: exactly this content, with no credentials
   if (plan.visibility === 'public') {
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'modjolt-verify-'));
+    const tmp = tempDir('modjolt-verify-');
     const anon = ['-c', 'credential.helper=', '-c', 'core.hooksPath=/dev/null'];
     git(tmp, ['init', '-q']);
     const f = git(tmp, [...anon, 'fetch', '-q', '--depth', '1', remote, state.pinned], { ok: true, env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_ASKPASS: '/usr/bin/false' } });

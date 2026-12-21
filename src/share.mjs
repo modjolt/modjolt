@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import readline from 'node:readline';
 import zlib from 'node:zlib';
-import { ApexError, git, listFiles, printable, readJson, run, sha256, writeJson } from './util.mjs';
+import { ApexError, git, listFiles, printable, readJson, run, sha256, writeJson, tempDir } from './util.mjs';
 import {
   DEPENDENCY_FILE, ID_RE, adir, apexHome, checkId, findRoot, loadCfg, loadMod, modDir, ownContentHash, readIntent, requireRoot, saveCfg, saveMod, unreviewed,
 } from './project.mjs';
@@ -57,7 +57,7 @@ const pinOf = (root, id) => { const m = loadMod(root, id); return m.origin?.hash
 /** The app's licence, read from its own files: every licence file at its root by the common names (LICENSE*, LICENCE*,
  *  COPYING*: LICENSE-MIT and LICENSE-APACHE too, F-C003). { id, file, files }; id '' when it cannot be told. */
 export function appLicense(root) {
-  const files = fs.readdirSync(root, { withFileTypes: true }).filter((e) => e.isFile() && /^(LICEN[CS]E|COPYING)([-._][\w.-]*)?$/i.test(e.name)).map((e) => e.name).sort().slice(0, 8);
+  const files = fs.readdirSync(root, { withFileTypes: true }).filter((e) => e.isFile() && /^(LICEN[CS]ES?|COPYING)([-._][\w.-]*)?$/i.test(e.name)).map((e) => e.name).sort().slice(0, 8);
   const known = [[/Apache License[\s\S]{0,40}Version 2\.0/i, 'Apache-2.0'], [/GNU AFFERO GENERAL PUBLIC LICENSE[\s\S]{0,40}Version 3/i, 'AGPL-3.0'], [/GNU LESSER GENERAL PUBLIC LICENSE/i, 'LGPL'], [/GNU GENERAL PUBLIC LICENSE[\s\S]{0,40}Version 3/i, 'GPL-3.0'], [/GNU GENERAL PUBLIC LICENSE[\s\S]{0,40}Version 2/i, 'GPL-2.0'], [/Mozilla Public License[\s\S]{0,20}2\.0/i, 'MPL-2.0'], [/Permission is hereby granted, free of charge/i, 'MIT'], [/Redistribution and use in source and binary forms/i, 'BSD'], [/This is free and unencumbered software/i, 'Unlicense']];
   const ids = [];
   for (const f of files) {
@@ -429,14 +429,14 @@ export function packageFromFolder(src, dest, { url, footer = true, language = nu
   const v = validate(dest);
   // the app's licence text as it came with the mod (UPSTREAM-*), read for its name
   const ups = fs.readdirSync(dest).filter((f) => /^UPSTREAM-/.test(f));
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'modjolt-lic-'));
+  const tmp = tempDir('modjolt-lic-');
   for (const f of ups) fs.copyFileSync(path.join(dest, f), path.join(tmp, f === 'UPSTREAM-LICENSE' ? 'LICENSE' : f.replace(/^UPSTREAM-/, '')));
   const license = appLicense(tmp);
   fs.rmSync(tmp, { recursive: true, force: true });
   if (!fs.existsSync(path.join(dest, 'LICENSE'))) fs.writeFileSync(path.join(dest, 'LICENSE'), MIT_TEXT(new Date().getUTCFullYear(), meta.author || 'the authors of this mod'));
   const intent = fs.existsSync(path.join(dest, 'intent.md')) ? fs.readFileSync(path.join(dest, 'intent.md'), 'utf8') : meta.title || '';
   // evidence: files of the folder the caller selects, for the record the folder carries (its own content hash)
-  const stage = fs.mkdtempSync(path.join(os.tmpdir(), 'modjolt-ev-'));
+  const stage = tempDir('modjolt-ev-');
   const picked = evidence.map((e) => { fs.copyFileSync(path.join(src, e.file), path.join(stage, path.basename(e.file))); return { path: path.basename(e.file), alt: e.alt, content: e.content || meta.hash, date: recordOf(meta).date }; });
   const ev = packEvidence(dest, picked, stage);
   fs.rmSync(stage, { recursive: true, force: true });
@@ -518,7 +518,7 @@ export async function exportCmd(a, out) {
   const name = all ? `${appName}-mods` : id;
   const dest = exportDest(a.to ? path.resolve(a.to) : path.join(apexHome(), 'exports', appName, all ? 'all-mods' : id), name, !!a.tar);
   // the export is built aside and checked; only then does it land at the destination
-  const stage = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'modjolt-export-')), path.basename(dest));
+  const stage = path.join(tempDir('modjolt-export-'), path.basename(dest));
   const opts = {
     author: typeof a.author === 'string' ? a.author.slice(0, 100) : undefined, url: typeof a.url === 'string' ? a.url : undefined, title: typeof a.title === 'string' && !all ? a.title.slice(0, 120) : undefined,
     footer: !a['no-footer'], ownLicense: typeof a['own-license'] === 'string' ? a['own-license'] : undefined,

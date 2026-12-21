@@ -256,6 +256,10 @@ test('F-C003: export finds every licence file by its common names (LICENSE-MIT, 
   fs.writeFileSync(path.join(e, 'COPYING'), 'GNU GENERAL PUBLIC LICENSE\n Version 3, 29 June 2007\n');
   fs.writeFileSync(path.join(e, 'LICENCE.md'), 'free text');
   assert.deepEqual(appLicense(e), { id: 'GPL-3.0', file: 'COPYING', files: ['COPYING', 'LICENCE.md'] });
+  // a project that keeps its licence in LICENSES.txt (seen on a real app): found too
+  const f = fs.mkdtempSync(path.join(os.tmpdir(), 'lic-'));
+  fs.writeFileSync(path.join(f, 'LICENSES.txt'), 'MIT License\n\nPermission is hereby granted, free of charge, to any person\n');
+  assert.deepEqual(appLicense(f), { id: 'MIT', file: 'LICENSES.txt', files: ['LICENSES.txt'] });
   assert.deepEqual(appLicense(fs.mkdtempSync(path.join(os.tmpdir(), 'lic-'))), { id: '', file: '', files: [] });
 });
 

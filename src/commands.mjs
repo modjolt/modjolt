@@ -330,6 +330,8 @@ export async function newMod(a, out) {
   cfg.open = id;
   saveCfg(root, cfg);
   out.lines.push(`✓ mod "${id}" started${requires.length ? ` on top of ${requires.join(', ')}` : ''}.`, ...NEW_BRIEF(id));
+  // last, so it survives an agent's `| tail`
+  out.lines.push(`  checks folder: ${path.join(modDir(root, id), 'checks')}`);
   out.next = `write and register the checks, run: modjolt check ${id}   (expect the new ones to fail), make the change, then: modjolt save`;
 }
 
@@ -733,7 +735,7 @@ export async function save(a, out) {
     out.lines.push(`  note: this mod changes dependency files (${deps.join(', ')}). Anyone who imports it will have to approve it by hand.`);
     out.lines.push(`  If the user's request did not need that: modjolt edit ${id}, then git checkout ${cfg.base.sha.slice(0, 10)} -- ${deps.join(' ')}, then modjolt save.`);
   }
-  if (!cfg.overlay) out.lines.push(cfg.commands.run ? `  the user's copy starts with (as recorded; ModJolt does not try it): ${cfg.commands.run}` : `  the user's copy is in ${root}. Work out how they start it, record it (modjolt config run "<command>") and tell them.`);
+  if (!cfg.overlay) out.lines.push(cfg.commands.run ? `  the user's copy starts with (as recorded; ModJolt does not try it): ${cfg.commands.run}\n  to show it live: modjolt run -- <arguments>   (one modjolt command; not the program's path)` : `  the user's copy is in ${root}. Work out how they start it, record it (modjolt config run "<command>") and tell them.`);
   out.op = { type: 'save', id, state: st.state, proven: st.proven, guards: st.guards, ms };
   const inUse = useState(root, cfg);
   out.lines.push(inUse ? `  ${inUse.line}` : `  This is ${st.state === 'verified' ? 'verified' : 'saved'} in the copy above; the app the user runs day to day is not changed until that copy is put in use: modjolt use`);

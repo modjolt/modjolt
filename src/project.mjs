@@ -333,6 +333,9 @@ export function guessCommands(root) {
     : has('bun.lockb') || has('bun.lock') ? 'bun install --frozen-lockfile'
     // lock files often do not fit another machine (optional platform packages): fall back without rewriting the lock
     : has('package-lock.json') ? 'npm ci || npm install --no-package-lock'
+    // no lock file: the package manager package.json names (npm would install a different tree, or fail on workspace: specs)
+    : pmName === 'bun' ? 'bun install'
+    : pmName === 'pnpm' ? `${pnpm} install`
     : has('package.json') ? 'npm install' : null;
   if (pyFirst) {
     // a private environment inside .apex, so it is never part of the app or of a mod

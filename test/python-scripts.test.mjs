@@ -37,3 +37,16 @@ test('a Python app that ships its command in bin/ (AWS CLI): the installed one n
     assert.deepEqual(venvPrograms(d, { app: 'aws/aws-cli' }), []);
   } finally { fs.rmSync(d, { recursive: true, force: true }); }
 });
+
+test('a Node app with no lock file is installed with the package manager its package.json names (bun, pnpm), else npm', () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'mj-pm-'));
+  try {
+    fs.writeFileSync(path.join(d, 'package.json'), JSON.stringify({ name: 'x', packageManager: 'bun@1.3.0' }));
+    assert.equal(guessCommands(d).install, 'bun install');
+    fs.writeFileSync(path.join(d, 'package.json'), JSON.stringify({ name: 'x' }));
+    assert.equal(guessCommands(d).install, 'npm install');
+    fs.writeFileSync(path.join(d, 'package.json'), JSON.stringify({ name: 'x', packageManager: 'bun@1.3.0' }));
+    fs.writeFileSync(path.join(d, 'package-lock.json'), '{}');
+    assert.match(guessCommands(d).install, /^npm ci/, 'a lock file decides first');
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
+});
