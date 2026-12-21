@@ -13,6 +13,13 @@ Describe a feature in Claude Code. ModJolt adds it to the app, tests it, and kee
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-C8F76C?labelColor=14211D" alt="Apache-2.0 licence"></a>
   <a href="#try-it"><img src="https://img.shields.io/badge/Claude%20Code-plugin-C8F76C?labelColor=14211D" alt="Claude Code plugin"></a>
   <a href="docs/PLATFORMS.md"><img src="https://img.shields.io/badge/macOS%20%C2%B7%20Linux-C8F76C?labelColor=14211D" alt="macOS and Linux"></a>
+  <a href="docs/QUICKSTART.md"><img src="https://img.shields.io/badge/node-20%20%7C%2022%20%7C%2024-C8F76C?labelColor=14211D" alt="Node.js 20, 22 or 24"></a>
+  <br>
+  <a href="https://github.com/modjolt/modjolt/stargazers"><img src="https://img.shields.io/github/stars/modjolt/modjolt?style=flat&color=C8F76C&labelColor=14211D" alt="GitHub stars"></a>
+  <a href="https://github.com/modjolt/modjolt/commits/main"><img src="https://img.shields.io/github/last-commit/modjolt/modjolt?color=C8F76C&labelColor=14211D" alt="Last commit"></a>
+  <a href="https://github.com/modjolt/modjolt/graphs/contributors"><img src="https://img.shields.io/github/contributors/modjolt/modjolt?color=C8F76C&labelColor=14211D" alt="Contributors"></a>
+  <a href="https://github.com/modjolt/modjolt/labels/good%20first%20issue"><img src="https://img.shields.io/github/issues/modjolt/modjolt/good%20first%20issue?label=good%20first%20issues&color=C8F76C&labelColor=14211D" alt="Good first issues"></a>
+  <a href="docs/CATALOG.md"><img src="https://img.shields.io/badge/ready--made%20mods-71-C8F76C?labelColor=14211D" alt="71 ready-made mods"></a>
 </p>
 
 <p align="center">
@@ -219,6 +226,8 @@ Open your own diagram in it and record the fall. [Tell us how it runs in your br
 - **Want a feature in an app:** [request a mod](https://github.com/modjolt/modjolt/issues/new?template=mod-idea.yml), or support for [an app or system](https://github.com/modjolt/modjolt/issues/new?template=new-app.yml).
 - **Made a mod:** [share it](https://github.com/modjolt/modjolt/issues/new?template=share-mod.yml) or post it in [Show and tell](https://github.com/modjolt/modjolt/discussions/categories/show-and-tell).
 - **Contribute:** see [CONTRIBUTING](CONTRIBUTING.md), or [report an issue](https://github.com/modjolt/modjolt/issues).
+
+**Listed on:** [Product Hunt](https://www.producthunt.com/products/modjolt) · [DevHunt](https://devhunt.org/tool/modjolt) · [LibHunt](https://www.libhunt.com/r/modjolt) · [Claude Plugin Hub](https://www.claudepluginhub.com/plugins/modjolt-modjolt) · [skills.sh](https://www.skills.sh/modjolt/plugin) · [EveryDev](https://www.everydev.ai/tools/modjolt). **Written about:** [TrendingTechDaily](https://www.trendingtechdaily.com/dev/modjolt-vibe-modding-open-source-claude-code). These are listings and articles by others, not endorsements.
 
 No ModJolt account, no ModJolt server, no telemetry; ModJolt never calls an AI model itself. ModJolt is an independent open-source project, not affiliated with or endorsed by the apps it modifies. Engine: [Apache-2.0](LICENSE), with [NOTICE](NOTICE). Each mod's code change follows the licence of the app it changes.
 

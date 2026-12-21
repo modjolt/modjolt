@@ -1,1 +1,0 @@
-Prettier keeps rewriting my <br> and <img ...> into <br /> and <img ... />. HTML validators complain about that, and people have asked for an option since 2018 (prettier issue 5246, 400+ thumbs-up) without getting one. I want an option so that void HTML elements are printed without the slash. Everything else must format exactly as before, and without the option nothing changes.

@@ -329,8 +329,10 @@ test('update: clean carry costs no agent work; conflict stops, continue finishes
     assert.doesNotMatch(ok(p.run('status')).out, /a new release is out/);
   } finally { delete process.env.MODJOLT_UPDATE_CHECK_ANY; delete process.env.MODJOLT_NO_UPDATE_CHECK; }
   // v1.0 → v1.1: upstream touched other lines; the mod carries untouched
+  ok(p.run('config', 'test', 'sh greet bob'));
   let r = ok(p.run('update', 'v1.1'));
   assert.match(r.out, /update finished.*1 mod\(s\) in place, 2 check\(s\) green/s);
+  assert.match(r.out, /The app's own tests: modjolt test, not run in this copy yet/);
   assert.match(r.out, /v1\.0 → v1\.1[\s\S]*✓ shout\s+2 checks green[\s\S]*The app updated\. Your mods came along\./);
   assert.match(ok(p.run('status')).out, /version v1\.1/);
   // v1.1 → v2.0: upstream rewrote the lines the mod changed

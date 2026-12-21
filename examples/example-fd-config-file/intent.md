@@ -1,1 +1,0 @@
-I always want fd to include hidden files and follow symlinks. A shell alias does not help, because fzf, my editor and scripts call fd directly. I want fd to read default options from a config file, like ripgrep does: one option per line, comments allowed, command-line options still win, and an environment variable to switch the file off. With no config file nothing changes.

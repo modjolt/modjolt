@@ -1,1 +1,0 @@
-My Gotify database just grows for ever. People have asked for automatic message retention since 2020 (gotify/server issue 376) and it never shipped; everyone runs a cron job with sqlite3 DELETE. I want a setting: delete messages older than N days automatically. Off by default so nothing changes unless I set it.

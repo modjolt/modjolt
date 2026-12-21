@@ -376,10 +376,18 @@ async function finishOp(root, cfg, op, results, out) {
     out.lines.push(`┌${'─'.repeat(w)}┐`, ...rows.map((r) => `│ ${r.padEnd(w - 1)}│`), `└${'─'.repeat(w)}┘`);
   }
   { const u = useState(root, loadCfg(root)); if (u?.stale) out.lines.push(`  ! ${u.line}`); }
-  if (op.type === 'update' && op.order.length) out.lines.push("  (These are the mods' own checks. The app's own tests are a separate question: modjolt test)");
+  // the app's own tests: cheap ones are simply run (fzf's take seconds), long ones are offered with their time
+  let appTests = null;
+  if (op.type === 'update' && op.order.length && loadCfg(root).commands?.test) {
+    const last = readJson(path.join(adir(root), 'logs', 'app-tests-last.json'), null)?.mine?.ms;
+    appTests = last == null ? 'unknown' : last <= 5 * 60 * 1000 ? 'run' : 'offer';
+    out.lines.push(`  (These are the mods' own checks. The app's own tests: modjolt test${last == null ? ', not run in this copy yet' : `, about ${secs(last)} last time with the mods (plus one run of the untouched release)`})`);
+  }
   out.op = { type: op.type, ms: Date.now() - op.t0, mods: op.order.length, checks: n };
   if (unsettled.length) { out.next = `${unsettled.map((id) => `modjolt save ${id}`).join(', then ')}   (on a quieter machine, or with a higher time limit for the checks named above); do not tell the user these mods are verified until then`; return; }
   { const c = loadCfg(root); out.next = c.overlay ? 'tell the user the result in plain words; modjolt status says whether the overlay installed in their folder is this state (modjolt use --overlay installs it, with their agreement)' : c.order.length && !useState(root, c) ? 'modjolt use   (make this copy the app the user really runs), then tell the user the result in plain words' : 'tell the user the result in plain words; modjolt status shows every mod'; }
+  if (appTests === 'run') out.next = `modjolt test   (the app's own tests on the new release with the mods; short last time), then: ${out.next}`;
+  else if (appTests) out.next += `. Offer the user the app's own tests on the new release (modjolt test${appTests === 'offer' ? ', long last time' : ''}); they are not part of the result above`;
   if (unrun.length) out.next += `. Say plainly that ${unrun.join(', ')} ${unrun.length === 1 ? 'was' : 'were'} not checked on ${HERE}, start the app and show the user the feature; never call it verified`;
 }
 
