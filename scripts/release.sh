@@ -18,7 +18,7 @@ for f in LICENSE NOTICE SECURITY.md CHANGELOG.md CONTRIBUTING.md; do
   if git cat-file -e "$COMMIT:$f" 2>/dev/null; then EXTRA="$EXTRA $f"; fi
 done
 # shellcheck disable=SC2086
-git archive "$COMMIT" .claude-plugin skills commands bin src skill examples spec docs catalog.json package.json README.md install.sh $EXTRA | tar -x -C "$STAGE/$NAME"
+git archive "$COMMIT" .claude-plugin skills commands hooks bin src skill examples spec docs catalog.json package.json README.md install.sh $EXTRA | tar -x -C "$STAGE/$NAME"
 printf '%s\n' "$COMMIT" > "$STAGE/$NAME/COMMIT"
 mkdir -p "$OUT"
 # the same commit gives the same bytes: fixed owner, order and times
