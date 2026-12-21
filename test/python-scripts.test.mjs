@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { pythonScripts, guessCommands } from '../src/project.mjs';
+import { venvPrograms } from '../src/use.mjs';
 
 test('a Python app: its own commands are read (pyproject, setup.cfg, setup.py), and the first one is how the copy starts', () => {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'mj-pyscripts-'));
@@ -20,5 +21,19 @@ test('a Python app: its own commands are read (pyproject, setup.cfg, setup.py), 
     assert.deepEqual(pythonScripts(d), ['tool']);
     fs.rmSync(path.join(d, 'setup.py'));
     assert.deepEqual(pythonScripts(d), []);
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
+});
+
+test('a Python app that ships its command in bin/ (AWS CLI): the installed one named like the app is how the copy starts', () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'mj-venvprogs-'));
+  try {
+    fs.mkdirSync(path.join(d, 'bin'));
+    fs.mkdirSync(path.join(d, '.apex', 'venv', 'bin'), { recursive: true });
+    for (const n of ['aws_completer', 'aws', 'aws.cmd', 'aws_zsh_completer.sh']) fs.writeFileSync(path.join(d, 'bin', n), '#!/usr/bin/env python\n');
+    for (const n of ['python', 'pip', 'aws', 'aws_completer']) fs.writeFileSync(path.join(d, '.apex', 'venv', 'bin', n), '');
+    assert.deepEqual(venvPrograms(d, { app: 'aws/aws-cli' }), [path.join(d, '.apex', 'venv', 'bin', 'aws')]);
+    // not installed yet: nothing to start
+    fs.rmSync(path.join(d, '.apex', 'venv', 'bin', 'aws'));
+    assert.deepEqual(venvPrograms(d, { app: 'aws/aws-cli' }), []);
   } finally { fs.rmSync(d, { recursive: true, force: true }); }
 });

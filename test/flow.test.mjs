@@ -317,6 +317,8 @@ test('update: clean carry costs no agent work; conflict stops, continue finishes
   assert.equal(r.code, 2);
   assert.match(r.out, /"shout" conflicts with the new code/);
   assert.match(r.out, /what upstream changed in the files it touches/);
+  assert.match(r.out, /see them: modjolt diff -- greet/);
+  assert.doesNotMatch(r.out, /git checkout/);
   // coming back later: status says first that an update is stopped part way, and where
   assert.match(p.run('status').out, /! an update to v2\.0 is stopped part way: conflict markers in greet\./);
   // abort puts everything back

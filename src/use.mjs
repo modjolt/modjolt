@@ -38,6 +38,20 @@ export function waysToUse(root, cfg) {
   return ways;
 }
 
+// A Python app's own commands, installed into its private environment by ModJolt's install: those it declares
+// (pyproject, setup.cfg, setup.py), and the scripts it ships in bin/ (AWS CLI installs bin/aws that way).
+// The one named like the app comes first (aws-cli → aws), helper scripts (completers) last.
+export function venvPrograms(root, cfg) {
+  const vbin = path.join(root, '.apex', 'venv', 'bin');
+  if (!fs.existsSync(vbin)) return [];
+  let shipped = [];
+  try { shipped = fs.readdirSync(path.join(root, 'bin')).filter((n) => !n.includes('.') && !/complete/i.test(n)); } catch { /* none */ }
+  const names = [...new Set([...pythonScripts(root), ...shipped])].filter((n) => fs.existsSync(path.join(vbin, n)));
+  const want = appName(cfg, root).toLowerCase();
+  const rank = (n) => (n.toLowerCase() === want ? 0 : n.toLowerCase() === want.replace(/[-_]?cli$/, '') ? 1 : 2);
+  return names.map((n, i) => ({ n, i })).sort((x, y) => rank(x.n) - rank(y.n) || x.i - y.i).map((x) => path.join(vbin, x.n));
+}
+
 // Programs ModJolt itself built for this copy: the obvious thing to start when no
 // start command is recorded, or when the recorded one points at a build that is gone.
 export function builtPrograms(root, cfg) {
@@ -190,9 +204,18 @@ export async function use(a, out) {
       if (st.state === 'not-run-here') out.lines.push(...notRunLines(id, st));
     }
   }
+  // a Python app with no start command recorded yet (a copy made before ModJolt read its commands): its own command
+  if (!a.off && !a.note && !cfg.commands?.run) {
+    const own = venvPrograms(root, cfg)[0];
+    if (own) {
+      cfg.commands = { ...(cfg.commands || {}), run: own };
+      saveCfg(root, cfg);
+      out.lines.push(`  starting this copy means running its own command: ${own}   (recorded; change with: modjolt config run "<command>")`);
+    }
+  }
   // the command is named after the program that is started when that is a built file (a repository called "server" builds "gotify")
   const prog = firstWord(expandVars(cfg.commands?.run || '', root));
-  const built = prog.startsWith(path.join(root, '.apex', 'build')) ? path.basename(prog) : null;
+  const built = prog.startsWith(path.join(root, '.apex', 'build')) || (prog.startsWith(path.join(root, '.apex', 'venv', 'bin')) && venvPrograms(root, cfg).includes(prog)) ? path.basename(prog) : null;
   let name = typeof a.as === 'string' ? a.as : (built || appName(cfg, root));
 
   if (cfg.overlay && (a.overlay || a.off)) return useOverlay(root, cfg, a, out);
@@ -225,9 +248,8 @@ export async function use(a, out) {
       const first = firstWord(expandVars(cfg.commands?.run || '', root));
       const gone = first && first.startsWith(path.join(root, '.apex', 'build')) && !fs.existsSync(first);
       if (!cfg.commands?.run || gone) {
-        // a Python app's own commands in its private environment count as what ModJolt built (the install made them)
-        const pyProgs = pythonScripts(root).map((n) => path.join(root, '.apex', 'venv', 'bin', n)).filter((f) => fs.existsSync(f));
-        const progs = [...pyProgs.slice(0, 1), ...builtPrograms(root, cfg)];
+        // a Python app's own command in its private environment counts as what ModJolt built (the install made it)
+        const progs = [...venvPrograms(root, cfg).slice(0, 1), ...builtPrograms(root, cfg)];
         const pick = progs.length === 1 || (progs[0] && path.basename(progs[0]).toLowerCase() === appName(cfg, root).toLowerCase()) ? progs[0] : null;
         if (!pick) {
           throw new ApexError(`How this copy is started is not recorded${gone ? ' correctly (the recorded program does not exist)' : ' yet'}.${progs.length ? `\n  Programs ModJolt built here:\n    ${progs.slice(0, 6).join('\n    ')}` : ''}`, 'modjolt config run "<command that starts this copy, with full paths>"   then: modjolt use --link');
@@ -239,7 +261,7 @@ export async function use(a, out) {
     }
     const runFirst = firstWord(expandVars(cfg.commands.run, root));
     // named after the program ModJolt built, or the app's own command in its environment (never after the interpreter)
-    if (typeof a.as !== 'string' && (runFirst.startsWith(path.join(root, '.apex', 'build')) || (runFirst.startsWith(path.join(root, '.apex', 'venv', 'bin')) && pythonScripts(root).includes(path.basename(runFirst))))) name = path.basename(firstWord(expandVars(cfg.commands.run, root)));
+    if (typeof a.as !== 'string' && (runFirst.startsWith(path.join(root, '.apex', 'build')) || venvPrograms(root, cfg).includes(runFirst))) name = path.basename(firstWord(expandVars(cfg.commands.run, root)));
     if (!/^[A-Za-z0-9._-]+$/.test(name)) throw new ApexError(`"${name}" cannot be a command name.`, 'modjolt use --link --as <name>');
     const where = typeof a.link === 'string' ? a.link : (a._[0] || (typeof a.dir === 'string' ? a.dir : null) || (typeof a.to === 'string' ? a.to : null));
     const dir = path.resolve(where ? where.replace(/^~(?=\/|$)/, os.homedir()) : path.join(os.homedir(), '.local', 'bin'));

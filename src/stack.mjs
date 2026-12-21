@@ -172,14 +172,15 @@ export async function advanceOp(root, cfg, op, out) {
       if (!r.partial) git(root, ['reset', '-q', '--hard', 'HEAD']);
       op.pending = id;
       writeJson(opFile(root), op);
+      const marked = r.partial ? git(root, ['diff', '--name-only', '--diff-filter=U'], { ok: true }).out.trim().split('\n').filter(Boolean) : [];
       out.lines.push(...repairBrief(root, op, id, r.partial
-        ? `✗ "${id}" conflicts with the new code. The conflict markers are in the files now.`
+        ? `✗ "${id}" conflicts with the new code. The conflict markers are in the files now${marked.length ? `: ${marked.slice(0, 6).join(', ')}` : ''}.\n  see them: modjolt diff${marked.length ? ` -- ${marked.slice(0, 6).join(' ')}` : ''}   (Claude Code may refuse git in this copy; modjolt diff shows the same)`
         : `✗ "${id}" no longer applies at all (the code it changed moved or is gone). Nothing of it is in the tree.`));
       { const madeOn = loadMod(root, id).base || {};
         if (op.type === 'import' && madeOn.ref && madeOn.ref !== cfg.base.ref) out.lines.push(...baseHint(root, madeOn, cfg.base));
       }
       out.next = r.partial
-        ? `resolve the conflict markers so that "${id}" works as intended — or, if the code moved a lot, restore the files (git checkout HEAD -- <file>) and re-implement it from its intent. Do not touch its checks. Then: modjolt continue`
+        ? `resolve the conflict markers so that "${id}" works as intended — or, if the code moved a lot, keep the app's new side of each conflict and re-implement it from its intent. Do not touch its checks. Then: modjolt continue`
         : `re-implement "${id}" from its intent on the current code (do not touch its checks), then: modjolt continue`;
       out.code = 2;
       return false;
