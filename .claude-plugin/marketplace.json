@@ -11,7 +11,7 @@
       "source": {
         "source": "github",
         "repo": "modjolt/modjolt",
-        "sha": "5f48d4ce328a7244cc1ee4bdda417513eca399f2"
+        "sha": "48e301a942f89571124a98a6e396f4a03bd5ed7b"
       },
       "description": "Describe a feature you want in an open-source app; ModJolt makes it a tested mod that installs on top of the app and keeps working when the app updates. Nothing in a mod runs until you approve it."
     }
