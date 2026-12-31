@@ -1,5 +1,7 @@
 # Your first mod, step by step
 
+[اردو](QUICKSTART.ur.md)
+
 > **On a Mac:** ModJolt starts no browser for someone else's code there, so checks that drive a browser (Excalidraw's included) do not run. That does not stop you: after your approval the mod is added, marked **NOT CHECKED ON THIS MAC**. Start the app and try the feature; `modjolt remove <mod>` takes it out again. This guide's mod (HTTPie `--curl`) needs no browser, so its tests do run on a Mac. Who wants browser checks run too can set up ModJolt's optional Linux VM (`modjolt vm setup`): see [PLATFORMS.md](PLATFORMS.md).
 
 This guide assumes you have never used git or ModJolt. You talk to Claude Code in plain words; it does the technical work, and it stops before anything from someone else runs, so that you can approve it yourself.
