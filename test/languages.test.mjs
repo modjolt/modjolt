@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { guessCommands, splitInstall } from '../src/project.mjs';
+import { DEPENDENCY_FILE as LANG_DEP_FILE, DEPENDENCY_FILE_NAME, LANGUAGES } from '../src/languages.mjs';
+import { DEPENDENCY_FILE, guessCommands, splitInstall } from '../src/project.mjs';
 
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'modjolt-languages-'));
 process.on('exit', () => fs.rmSync(TMP, { recursive: true, force: true }));
@@ -97,4 +98,29 @@ test('PHP: composer.json gives composer install with a local cache, and the test
   assert.equal(phpunit.test, 'vendor/bin/phpunit');
   const plain = guessCommands(app('php-plain', { 'composer.json': '{}' }));
   assert.equal(plain.test, undefined, 'no tests found: nothing is suggested');
+});
+
+test('one shared dependency file list covers built-in ecosystems and every language entry (including Dart and Swift)', () => {
+  assert.equal(DEPENDENCY_FILE, LANG_DEP_FILE);
+  for (const f of [
+    'pubspec.yaml', 'pubspec.lock', 'packages/app/pubspec.lock',
+    'Package.swift', 'Package.resolved', 'ios/Package.resolved',
+    'Gemfile', 'Gemfile.lock', 'composer.json', 'composer.lock',
+    'gleam.toml', 'manifest.toml',
+    'pdm.lock', 'pylock.toml', 'pylock.dev.toml', 'poetry.lock', 'uv.lock', 'pyproject.toml', 'requirements-dev.txt', 'Pipfile.lock',
+    'package.json', 'package-lock.json', 'npm-shrinkwrap.json', 'pnpm-lock.yaml', 'yarn.lock', 'bun.lock', 'bun.lockb',
+    'go.mod', 'go.sum', 'Cargo.toml', 'Cargo.lock',
+  ]) {
+    assert.equal(DEPENDENCY_FILE.test(f), true, `${f} should match DEPENDENCY_FILE`);
+    const base = path.posix.basename(f);
+    assert.equal(DEPENDENCY_FILE_NAME.test(base.toLowerCase()), true, `${base} should match DEPENDENCY_FILE_NAME case-insensitively`);
+  }
+  for (const lang of LANGUAGES) {
+    assert.ok(Array.isArray(lang.deps) && lang.deps.length > 0, `${lang.name} should declare deps`);
+    for (const dep of lang.deps) assert.equal(DEPENDENCY_FILE.test(dep), true, `${lang.name} dep ${dep}`);
+  }
+  for (const f of ['README.md', 'src/index.js', 'my-pubspec.lock', 'not-Package.resolved', 'pubspec.lock.bak']) {
+    assert.equal(DEPENDENCY_FILE.test(f), false, `${f} should not match DEPENDENCY_FILE`);
+    assert.equal(DEPENDENCY_FILE_NAME.test(path.posix.basename(f)), false, `${f} should not match DEPENDENCY_FILE_NAME`);
+  }
 });

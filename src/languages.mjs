@@ -29,6 +29,7 @@ const pubspecTool = (root) => {
 /**
  * name      what a person calls it
  * found     is the app written in it? Look for its manifest at the top of the app.
+ * deps      dependency manifests and lockfiles (exact basenames, included in DEPENDENCY_FILE).
  * commands  { install, build, test, run, hints }: only what is certain. Leave out what you would have to guess.
  *           Packages go inside .apex, where they are never part of the app or of a mod.
  */
@@ -36,6 +37,7 @@ export const LANGUAGES = [
   {
     name: 'Ruby',
     found: (root) => has(root, 'Gemfile'),
+    deps: ['Gemfile', 'Gemfile.lock'],
     commands: (root) => {
       const bundle = 'BUNDLE_PATH=.apex/bundle bundle';
       const c = { install: `${bundle} install`, hints: [`Ruby runs with the app's own gems: ${bundle} exec ruby <file>`] };
@@ -47,6 +49,7 @@ export const LANGUAGES = [
   {
     name: 'Swift',
     found: (root) => has(root, 'Package.swift'),
+    deps: ['Package.swift', 'Package.resolved'],
     commands: () => ({
       install: 'swift package resolve --scratch-path .apex/cache/swift',
       build: 'swift build --scratch-path .apex/cache/swift',
@@ -56,6 +59,7 @@ export const LANGUAGES = [
   {
     name: 'Gleam',
     found: (root) => has(root, 'gleam.toml'),
+    deps: ['gleam.toml', 'manifest.toml'],
     commands: (root) => {
       // Gleam caches Hex tarballs in the user's cache folder (~/.cache/gleam on Linux).
       // XDG_CACHE_HOME moves that cache under .apex/cache/gleam, the one folder in .apex an
@@ -82,6 +86,7 @@ export const LANGUAGES = [
   {
     name: 'PHP',
     found: (root) => has(root, 'composer.json'),
+    deps: ['composer.json', 'composer.lock'],
     commands: (root) => {
       const c = { install: 'COMPOSER_CACHE_DIR=.apex/composer-cache composer install' };
       let pkg = {};
@@ -95,6 +100,7 @@ export const LANGUAGES = [
   {
     name: 'Dart',
     found: (root) => has(root, 'pubspec.yaml'),
+    deps: ['pubspec.yaml', 'pubspec.lock'],
     commands: (root) => {
       // PUB_CACHE keeps the downloaded packages in .apex, like the other languages' package folders.
       const tool = pubspecTool(root);
@@ -102,6 +108,23 @@ export const LANGUAGES = [
     },
   },
 ];
+
+// Built-in ecosystems (Node, Python, Go, Rust) plus every language entry's `deps` above.
+const BUILTIN_DEPENDENCY_PATTERNS = [
+  'package\\.json', 'package-lock\\.json', 'npm-shrinkwrap\\.json', 'pnpm-lock\\.yaml', 'yarn\\.lock', 'bun\\.lockb?',
+  'requirements[\\w.-]*\\.txt', 'pyproject\\.toml', 'poetry\\.lock', 'pdm\\.lock', 'pylock(\\.[\\w-]+)?\\.toml', 'uv\\.lock', 'Pipfile(\\.lock)?',
+  'go\\.mod', 'go\\.sum',
+  'Cargo\\.toml', 'Cargo\\.lock',
+];
+const escapeRx = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+export const DEPENDENCY_PATTERNS = [
+  ...BUILTIN_DEPENDENCY_PATTERNS,
+  ...LANGUAGES.flatMap((l) => (l.deps || []).map(escapeRx)),
+];
+/** Matches a repository-relative path whose basename declares or pins dependencies (all ecosystems). */
+export const DEPENDENCY_FILE = new RegExp(`(^|/)(${DEPENDENCY_PATTERNS.join('|')})$`);
+/** Matches a dependency filename, case-insensitive (for sandbox write-refusal explanations). */
+export const DEPENDENCY_FILE_NAME = new RegExp(`^(${DEPENDENCY_PATTERNS.join('|')})$`, 'i');
 
 /** The suggested commands of the first language that matches, or {} when none does. */
 export function languageCommands(root) {
